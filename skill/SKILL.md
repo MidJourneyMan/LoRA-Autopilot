@@ -90,14 +90,63 @@ When the captions are good:
 done caption --why "33 captions checked; rewrote 2 that named the style."
 ```
 
-### 5. Free the GPU
+### 5. Settings (step: settings)
 ```
-vision stop
-gpu
+recommend
+```
+Every setting comes with a reason. Accept them unless you have a specific reason from what you saw in the data. For example, for a set of 12 very similar images you might lower the steps. Change one value at a time, always with a reason:
+```
+tune steps 1800 --why "Only 14 images and they are very uniform; 2300 steps would likely memorise them."
+```
+If the user asked for a quick demo or a test, use `recommend --preset quick` (about 30 minutes of training).
+
+### 6. Train (step: train)
+```
+train
+```
+This stops the vision model, checks GPU memory and starts training in the background. Then wait:
+```
+wait
+```
+`wait` returns after at most 20 minutes, or earlier when something happens. Read `event`:
+- `still_running`: log nothing, just run `wait` again. Do this as many times as needed; training can take hours.
+- `finished`: go to step 7.
+- `failed` or `stalled`: read `error_kind` and `error_tail`, fix the cause, log why, then `train` again (at most 3 attempts in total):
+  - `out_of_memory`: `tune batch_size 1 --why "..."`
+  - `nan_loss`: `tune learning_rate 0.0001 --why "..."`
+  - anything else: try once more unchanged; if it fails again, skip to the report and explain.
+
+### 7. Test (step: evaluate)
+Optionally add up to 4 test prompts of your own that fit this LoRA (for a style: subjects not in the training set; for a character: new outfits and places):
+```
+prompts add "zqvelt, an astronaut repairing a satellite above Earth" --why "Tests the style on a subject far from the training set."
+```
+Then render every checkpoint on Krea 2 Turbo, plus the base model without the LoRA, with fixed prompts and seeds:
+```
+render
+wait
+```
+Then score them and look at the grids:
+```
+score
+look "Which checkpoint shows the training set's look most clearly while still following each prompt? Which rows look overcooked (artifacts, every image looks the same, subjects ignored)? Do the -notrig columns stay like the top row?" --grid
 ```
 
-### 6. Training, testing and the report
-Not built yet in this version. Stop here and reply with a short summary for the user: what the set is, the type, trigger and name you chose, what you dropped or cropped and why, and how many images are ready to train.
+### 8. Decide (step: decide)
+Pick the checkpoint with the best balance: a clear likeness, prompts still followed, little leak. The score is a hint, the grids are the evidence. Later is not always better: once the images start looking alike or ignore the prompt, go back to an earlier checkpoint.
+
+If the best checkpoint still looks too weak or too strong, you can test strength: `render --checkpoints step_01500 --strengths 0.8`, `wait`, then `score --strength 0.8`.
+
+```
+pick step_01500 --strength 1.0 --why "Step 1500 has the full neon palette and red-sun motifs on every prompt, still draws the ramen and the cat clearly (prompt-following -0.01), and the no-trigger columns stay plain. Step 2100 starts turning every subject into a samurai."
+```
+If every checkpoint is poor (no likeness at all, or broken images), you may run one more training round with changed settings, if attempts remain. Log why.
+
+### 9. Report (step: report)
+```
+report --summary "<3 to 5 plain sentences for the user: what the LoRA is, what you removed and why, which checkpoint you picked and why, how to use it (trigger, strength)>"
+```
+Then reply to the user with the same summary and the report path.
 
 ## Other commands
 - `status`: where the run is and what's next
@@ -108,3 +157,6 @@ Not built yet in this version. Stop here and reply with a short summary for the 
 - `log <step> "<decision>" --why "<reason>"`: record any other decision
 - `vision start` / `vision stop` / `vision status`: the local vision model (it starts automatically when needed)
 - `gpu`: VRAM used and free
+- `train-status`: training progress right now
+- `prompts`: list the test prompts
+- `vision stop` before anything that needs the GPU is not necessary: `train` and `render` stop the vision model themselves

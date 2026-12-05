@@ -114,7 +114,18 @@ def cmd_contact_sheet(a):
 
 def cmd_look(a):
     run = runs.get(a.run)
-    if a.images:
+    if a.grid:
+        from autopilot import evaluate
+        paths = sorted(evaluate.render_dir(run.dir).glob("grid_*.jpg"))
+        if not paths:
+            fail("No render grids yet. Run: render, then wait.")
+        q = ("Each grid shows test renders of a LoRA in training: the top row is the base model WITHOUT the "
+             "LoRA, each row below is a checkpoint (later steps lower down), each column is one prompt. "
+             "Columns ending in -notrig were rendered without the trigger word and should look like the top row.\n"
+             + a.question)
+        answer = vision.ask(paths[:4], q, max_tokens=a.max_tokens, max_side=2000)
+        shown = [p.name for p in paths[:4]]
+    elif a.images:
         paths = [_resolve_image(run, r) for r in a.images][:16]
         answer = vision.ask(paths, a.question, max_tokens=a.max_tokens, max_side=768)
         shown = [p.name for p in paths]
@@ -305,6 +316,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("look", help="Ask the vision model about the images")
     p.add_argument("question"); p.add_argument("--images", nargs="+"); p.add_argument("--all", action="store_true")
+    p.add_argument("--grid", action="store_true", help="look at the checkpoint render grids")
     p.add_argument("--max-tokens", type=int, default=600); p.set_defaults(fn=cmd_look)
 
     p = sub.add_parser("set", help="Set LoRA type, trigger word, name")
@@ -333,6 +345,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("action", choices=["start", "stop", "status"]); p.set_defaults(fn=cmd_vision)
 
     sub.add_parser("gpu", help="VRAM used and free").set_defaults(fn=cmd_gpu)
+    from autopilot import cli_train
+    cli_train.register(sub)
     sub.add_parser("skill", help="Build the Perplexity skill zip for this machine").set_defaults(fn=cmd_skill)
     return ap
 
