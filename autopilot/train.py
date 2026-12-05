@@ -36,12 +36,27 @@ def latest_attempt(run_dir: Path) -> int:
     return max(nums, default=0)
 
 
-def build_job(dataset: Path, out: Path, s: dict, trigger: str) -> dict:
+def job_name(name: str | None, trigger: str) -> str:
+    """Checkpoint file prefix: name and trigger, so every file says how to use it (Akane_aknvra)."""
+    from autopilot.runs import slug
+    return "_".join(x for x in (slug(name or ""), slug(trigger)) if x) or LORA_NAME
+
+
+def _name_of(d: Path) -> str:
+    """The prefix an attempt was trained with (older attempts used 'lora')."""
+    try:
+        return json.loads((d / "config.json").read_text(encoding="utf-8"))["config"]["name"]
+    except Exception:
+        return LORA_NAME
+
+
+def build_job(dataset: Path, out: Path, s: dict, trigger: str, name: str | None = None) -> dict:
     """AI Toolkit job config from flat settings."""
+    jn = job_name(name, trigger)
     return {
         "job": "extension",
         "config": {
-            "name": LORA_NAME,
+            "name": jn,
             "process": [{
                 "type": "diffusion_trainer",
                 "training_folder": str(out),
@@ -88,15 +103,15 @@ def build_job(dataset: Path, out: Path, s: dict, trigger: str) -> dict:
                            "sample_steps": 30},
             }],
         },
-        "meta": {"name": LORA_NAME, "version": "1.0"},
+        "meta": {"name": jn, "version": "1.0"},
     }
 
 
-def start(run_dir: Path, dataset: Path, settings: dict, trigger: str) -> dict:
+def start(run_dir: Path, dataset: Path, settings: dict, trigger: str, name: str | None = None) -> dict:
     n = latest_attempt(run_dir) + 1
     d = attempt_dir(run_dir, n)
     d.mkdir(parents=True, exist_ok=True)
-    job = build_job(dataset, d, settings, trigger)
+    job = build_job(dataset, d, settings, trigger, name)
     cfg_path = d / "config.json"
     cfg_path.write_text(json.dumps(job, indent=2), encoding="utf-8")
 
@@ -108,15 +123,16 @@ def start(run_dir: Path, dataset: Path, settings: dict, trigger: str) -> dict:
 
 def checkpoints(d: Path) -> list[dict]:
     """Saved checkpoints of one attempt, oldest first. The final file gets the last step."""
-    folder = d / LORA_NAME
+    jn = _name_of(d)
+    folder = d / jn
     if not folder.exists():
         return []
     out, final = [], None
     for p in folder.glob("*.safetensors"):
-        m = re.match(rf"{LORA_NAME}_(\d+)\.safetensors$", p.name)
+        m = re.match(rf"{re.escape(jn)}_(\d+)\.safetensors$", p.name)
         if m:
             out.append({"step": int(m.group(1)), "path": str(p)})
-        elif p.name == f"{LORA_NAME}.safetensors":
+        elif p.name == f"{jn}.safetensors":
             final = p
     out.sort(key=lambda c: c["step"])
     if final is not None:

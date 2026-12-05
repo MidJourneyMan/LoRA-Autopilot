@@ -132,7 +132,7 @@ def cmd_train(a):
     if free < need:
         _fail(f"Only {free:.0f} GB GPU memory free; batch {flat['batch_size']} needs about {need:.0f} GB. "
               "Lower batch_size with tune, or free the GPU.", free_gb=free)
-    res = train.start(run.dir, run.dataset, flat, lora["trigger"])
+    res = train.start(run.dir, run.dataset, flat, lora["trigger"], lora["name"])
     if not res["runner_started"]:
         _fail("Training did not start (runner did not report in).", **res)
     run.update(active_job={"kind": "train", "dir": res["dir"], "attempt": res["attempt"],
