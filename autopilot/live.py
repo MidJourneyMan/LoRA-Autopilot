@@ -15,15 +15,7 @@ from pathlib import Path
 
 from autopilot import inspector, jobs, report, runs, steps_view, theme, train
 
-CSS = report.CSS + """
-.bar{height:14px;background:#262a31;border-radius:99px;overflow:hidden;margin:10px 0}
-.bar>div{height:100%;background:linear-gradient(90deg,#7cc4ff,#7fd88f)}
-.big{font-size:40px;font-weight:600;margin:4px 0}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
-.steps span{display:inline-block;padding:3px 10px;margin:3px;border-radius:99px;border:1px solid #262a31;font-size:13px;color:#9a9da6}
-.steps span.done{color:#0e0f12;background:#7fd88f;border-color:#7fd88f}
-.steps span.now{color:#0e0f12;background:#7cc4ff;border-color:#7cc4ff}
-""" + steps_view.CSS + theme.CSS
+CSS = report.CSS
 
 
 def _gpu() -> str:
@@ -54,12 +46,19 @@ def write(run: runs.Run, job: dict | None = None) -> Path:
                  "if(!b.busy&&!b.hover&&!document.querySelector('#insp:hover'))location.reload()},15000)</script>"
                  if refresh else "")
 
-    H = [f"<title>LIVE · {e(s['lora'].get('name') or run.id)}</title>{theme.favicon()}<style>{CSS}</style><main>",
-         theme.header(f"<span style='color:var(--acc)'>●</span> live · updated {datetime.now():%H:%M:%S}"
+    name = s["lora"].get("name") or "New LoRA"
+    lora = s["lora"]
+    sub = " · ".join(x for x in (f"{e(lora['type'])} LoRA" if lora.get("type") else "",
+                                f"trigger <code>{e(lora['trigger'])}</code>" if lora.get("trigger") else "",
+                                f"run {e(run.id)}") if x)
+    H = [theme.head(f"LIVE · {name}"), f"<style>{CSS}</style>",
+         theme.header(f"<span class='live'>●</span> Live · updated {datetime.now():%H:%M:%S}"
                       f"{' · refreshes every 15 s' if refresh else ''}"),
-         f"<h1>{e(s['lora'].get('name') or 'New LoRA')}</h1>"]
-    H.append(steps_view.badges(run, s))
-    H.append(steps_view.panels(run, s))
+         "<main>", theme.title(name, sub), steps_view.badges(run, s), steps_view.panels(run, s)]
+    loss_card = lambda d: ("<div class='card' style='margin-top:.75rem'>" + report._line_svg(
+        [("loss (smoothed)", report._smooth(ls), theme.CHART["loss"])], ylabel="loss") + "</div>"
+        if len(ls := train.losses(d)) > 5 else "")
+    gpu = _gpu()
 
     # current job
     js = jobs.status(Path(active["dir"])) if active else {}
@@ -68,70 +67,60 @@ def write(run: runs.Run, job: dict | None = None) -> Path:
         what = "Training" if active["kind"] == "train" else "Test renders"
         if js["status"] == "done":
             H.append(f"<h2>{what} finished at {ended}</h2><div class='card'>Waiting for the agent to take the next step. "
-                     "If the agent stays silent for 15 minutes, the guardian finishes the run on its own."
-                     f"<div class='sub'>{e(_gpu())}</div></div>")
+                     "If the agent stays silent for 15 minutes, the guardian finishes the run on its own.</div>")
         else:
-            H.append(f"<h2 style='color:var(--err)'>{what} failed at {ended}</h2><div class='card'>The agent will read the error "
-                     "and retry. If the agent stays silent for 15 minutes, the guardian retries on its own.</div>")
+            H.append(f"<h2>{what} failed at {ended}</h2><div class='card' style='border-left:2px solid var(--err)'>"
+                     "The agent will read the error and retry. If the agent stays silent for 15 minutes, "
+                     "the guardian retries on its own.</div>")
         if active["kind"] == "train":
-            ls = train.losses(Path(active["dir"]))
-            if len(ls) > 5:
-                H.append("<div class='card' style='margin-top:14px'>" +
-                         report._line_svg([("loss (smoothed)", report._smooth(ls), theme.CHART["loss"])], ylabel="loss") + "</div>")
+            H.append(loss_card(Path(active["dir"])))
     elif active and active["kind"] == "train":
         p = train.progress(Path(active["dir"]))
         step, total = p.get("step", 0), p.get("total_steps", 0) or 1
         pct = 100 * step / total
         left = p.get("minutes_left")
         eta = (datetime.now() + timedelta(minutes=left)).strftime("%H:%M") if left else "…"
-        phase = p.get("phase", "training")
-        H.append("<h2>Training</h2><div class='card'>")
-        H.append(f"<div class='big'>{pct:.0f}%</div><div class='bar'><div style='width:{pct:.1f}%'></div></div>")
+        ck = [c.replace("step_", "").lstrip("0") for c in p.get("checkpoints", [])]
+        H.append("<h2>Training</h2>")
         if step:
-            H.append(f"<div>Step <b>{step}</b> of {total} · {p.get('sec_per_step')} s per step · "
-                     f"about <b>{left:.0f} min</b> left · done around <b>{eta}</b></div>")
+            H.append(theme.estimates([
+                ("Progress", f"{pct:.0f}%", f"step {step} of {total}"),
+                ("Time left", f"{left:.0f} min" if left else "…", f"done around {eta}"),
+                ("Speed", f"{p.get('sec_per_step')} s", "per step"),
+                ("Checkpoints", str(len(ck)), e(", ".join(ck[-4:])) or "none yet"),
+            ]))
         else:
-            H.append(f"<div>Getting ready: {e(phase)}…</div>")
-        ck = p.get("checkpoints", [])
-        H.append(f"<div class='sub'>Checkpoints saved: {e(', '.join(c.replace('step_', '') for c in ck) or 'none yet')}</div>")
+            H.append(f"<div class='card'>Getting ready: {e(p.get('phase', 'loading the model'))}…</div>")
+        H.append(f"<div class='bar'><div style='width:{pct:.1f}%'></div></div>")
+        H.append(f"<div class='results-summary'>{e(gpu)}</div>")
         if p.get("error_kind"):
-            H.append(f"<p style='color:var(--err)'>Problem seen: {e(p['error_kind'])}</p>")
-        H.append(f"<div class='sub'>{e(_gpu())}</div></div>")
-        ls = train.losses(Path(active["dir"]))
-        if len(ls) > 5:
-            H.append("<div class='card' style='margin-top:14px'>" +
-                     report._line_svg([("loss (smoothed)", report._smooth(ls), theme.CHART["loss"])], ylabel="loss") + "</div>")
+            H.append(f"<div class='card' style='border-left:2px solid var(--err)'>Problem seen: {e(p['error_kind'])}</div>")
+        H.append(loss_card(Path(active["dir"])))
     elif active and active["kind"] == "render":
         from autopilot import evaluate
         p = evaluate.render_progress(run.dir)
-        pct = 100 * p.get("images_done", 0) / max(1, p.get("images_total", 1))
-        H.append("<h2>Testing checkpoints on Krea 2 Turbo</h2><div class='card'>")
-        H.append(f"<div class='big'>{pct:.0f}%</div><div class='bar'><div style='width:{pct:.1f}%'></div></div>")
-        H.append(f"<div>{p.get('images_done', 0)} of {p.get('images_total', 0)} test images rendered</div>")
-        H.append(f"<div class='sub'>{e(_gpu())}</div></div>")
+        n, tot = p.get("images_done", 0), max(1, p.get("images_total", 1))
+        H.append("<h2>Testing checkpoints on Krea 2 Turbo</h2>")
+        H.append(theme.estimates([("Progress", f"{100 * n / tot:.0f}%", f"{n} of {tot} test images")]))
+        H.append(f"<div class='bar'><div style='width:{100 * n / tot:.1f}%'></div></div>")
+        H.append(f"<div class='results-summary'>{e(gpu)}</div>")
     elif nxt is None:
         H.append("<h2>Finished</h2><div class='card'>Building the full report: this page turns into it in a moment.</div>")
     else:
-        H.append(f"<h2>Now</h2><div class='card'>{e(runs.NEXT_HINT.get(nxt, ''))}<div class='sub'>{e(_gpu())}</div></div>")
+        H.append(f"<h2>Now</h2><div class='card'>{e(runs.NEXT_HINT.get(nxt, ''))}</div>"
+                 f"<div class='results-summary' style='margin-top:.5rem'>{e(gpu)}</div>")
 
     # test images so far: the full inspector
     if (run.dir / "renders").exists():
         H.append(inspector.section(run.dir, s, "Test images so far" if nxt in ("evaluate", "train") else "Inspect the results"))
 
-    # latest decisions
-    log = run.read_log()[-8:]
-    H.append("<h2>Latest decisions</h2><div class='log'>")
-    for en in reversed(log):
-        cls = "entry tool" if en.get("source") == "tool" else "entry"
-        H.append(f"<div class='{cls}'><div class='t'><span class='tag'>{e(report.STEP_LABELS.get(en['step'], en['step']))}</span>"
-                 f"{e(en['time'][11:16])}</div><div class='d'>{e(en['decision'])}</div><div class='w'>{e(en.get('why'))}</div></div>")
-    H.append("</div></main>")
+    H.append("<h2>Latest decisions</h2>" + theme.log(list(reversed(run.read_log()[-8:]))))
+    H.append("</main>" + theme.footer())
     H.append(f"<script>{inspector.LIGHTBOX_JS}</script><script>{steps_view.JS}</script>{reload_js}")
 
     out = page(run)
     tmp = run.dir / "report.html.tmp"
-    tmp.write_text("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-                   + "\n".join(H), encoding="utf-8")
+    tmp.write_text("\n".join(H), encoding="utf-8")
     tmp.replace(out)
     return out
 

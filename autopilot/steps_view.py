@@ -4,21 +4,10 @@ sheets, dropped images, captions, settings, test images, the pick)."""
 
 from pathlib import Path
 
-from autopilot import images, inspector, report, runs
+from autopilot import images, inspector, report, runs, theme
 
-CSS = """
-.steps button{display:inline-block;padding:3px 10px;margin:3px;border-radius:99px;border:1px solid #262a31;
-  font:13px system-ui;color:#9a9da6;background:transparent}
-.steps button.done{color:#0e0f12;background:#7fd88f;border-color:#7fd88f;cursor:pointer}
-.steps button.now{color:#0e0f12;background:#7cc4ff;border-color:#7cc4ff;cursor:pointer}
-.steps button.done:hover,.steps button.now:hover{filter:brightness(1.12)}
-.steps button.sel{outline:2px solid #e9e7e3;outline-offset:2px}
-.steps button:disabled{cursor:default;opacity:.7}
-.steppanel{margin-top:14px;border:1px solid #262a31;border-radius:10px;padding:14px 18px;background:#121418}
-.steppanel h3{margin:0 0 10px;font-size:17px}
-.steppanel .close{float:right;cursor:pointer;color:#9a9da6;font-size:13px}
-.steps span.hint{font-size:12px;color:#9a9da6;margin-left:8px;border:0;padding:0;background:none}
-"""
+CSS = ".steppanel[hidden]{display:none}"  # the look is in theme.py
+
 
 JS = r"""
 (()=>{
@@ -39,18 +28,7 @@ show(get());
 
 
 def _entries(log: list, steps: tuple) -> str:
-    e = report._e
-    rows = [en for en in log if en["step"] in steps]
-    if not rows:
-        return "<p class='sub'>Nothing logged for this step yet.</p>"
-    out = ["<div class='log'>"]
-    for en in rows:
-        who = {"tool": " · tool", "user": " · you"}.get(en.get("source"), "")
-        cls = "entry tool" if en.get("source") == "tool" else "entry"
-        out.append(f"<div class='{cls}'><div class='t'>{e(en['time'][11:16])}{who}</div>"
-                   f"<div class='d'>{e(en['decision'])}</div><div class='w'>{e(en.get('why'))}</div></div>")
-    out.append("</div>")
-    return "".join(out)
+    return theme.log([en for en in log if en["step"] in steps], show_step=False)
 
 
 def _rel(run, p: Path) -> str:
@@ -99,9 +77,7 @@ def panels(run: runs.Run, s: dict) -> str:
     rec = (s.get("settings") or {}).get("settings") or {}
     h = []
     if rec:
-        h.append("<div class='scroll'><table><tr><th>Setting</th><th>Value</th><th>Why</th></tr>")
-        h += [f"<tr><td>{e(k)}</td><td><code>{e(v['value'])}</code></td><td>{e(v['why'])}</td></tr>" for k, v in rec.items()]
-        h.append("</table></div>")
+        h.append(theme.params(rec))
     h.append(_entries(log, ("settings",)))
     P["settings"] = "".join(h)
 

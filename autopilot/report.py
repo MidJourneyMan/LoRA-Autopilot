@@ -8,36 +8,10 @@ from pathlib import Path
 
 from autopilot import evaluate, images, inspector, steps_view, theme, train
 
-STEP_LABELS = {
-    "start": "Start", "understand": "Understand", "curate": "Curate", "caption": "Caption",
-    "settings": "Settings", "train": "Train", "evaluate": "Test", "decide": "Decide", "report": "Report",
-}
+STEP_LABELS = theme.STEP_LABELS
 
-CSS = """
-:root{--bg:#0e0f12;--panel:#16181d;--line:#262a31;--ink:#e9e7e3;--mid:#9a9da6;--acc:#7cc4ff;--good:#7fd88f;--warn:#ffb86b}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,Segoe UI,sans-serif}
-main{max-width:1180px;margin:0 auto;padding:32px 20px 80px}
-h1{font-size:30px;margin:0 0 4px}h2{font-size:19px;margin:42px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--line)}
-.sub{color:var(--mid)}.pill{display:inline-block;padding:2px 10px;border:1px solid var(--line);border-radius:99px;margin:6px 6px 0 0;font-size:13px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
-.summary{font-size:17px;line-height:1.6}
-table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--mid);font-weight:500}tr.pick td{background:#1c2a1f}
-.scroll{overflow-x:auto}
-.cmp{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
-.cmp figure{margin:0}.cmp img{width:100%;border-radius:6px;display:block}.cmp figcaption{font-size:12px;color:var(--mid);margin-top:4px}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-img.full{max-width:100%;border-radius:8px;border:1px solid var(--line)}
-.log{border-left:2px solid var(--line);padding-left:16px}
-.entry{margin:0 0 14px}.entry .t{font-size:12px;color:var(--mid)}.entry .d{font-weight:600}.entry .w{color:#c9c6c0}
-.tag{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--acc);margin-right:6px}
-.tool .d{font-weight:500;color:#c9c6c0}
-.removed{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
-.removed img{width:100%;border-radius:6px}.removed p{font-size:13px;margin:6px 0 0}
-code{background:#20232a;padding:1px 6px;border-radius:4px}
-svg text{fill:var(--mid);font-size:11px}
-details summary{cursor:pointer;color:var(--mid);margin:10px 0}
-""" + inspector.CSS + steps_view.CSS + theme.CSS
+CSS = inspector.CSS + steps_view.CSS + theme.CSS  # theme last: it is the look
+
 
 
 def _e(x) -> str:
@@ -105,23 +79,25 @@ def build(run) -> Path:
     started = datetime.fromtimestamp(s.get("started_unix", 0)) if s.get("started_unix") else None
     hours = (datetime.now() - started).total_seconds() / 3600 if started else None
 
-    H = [f"<title>{_e(lora.get('name') or 'LoRA')} · LoRA Autopilot report</title>{theme.favicon()}",
-         f"<style>{CSS}</style><main>"]
-    H.append(theme.header(f"report · run {_e(run.id)}"))
-    H.append(f"<h1>{_e(lora.get('name'))}</h1>")
+    name = lora.get("name") or "LoRA"
+    mine = s.get("user_choices") or {}
+    H = [theme.head(f"{name} · LoRA Autopilot report"), f"<style>{CSS}</style>",
+         theme.header(f"Report · run {_e(run.id)}"), "<main>",
+         theme.title(name, f"{_e(lora.get('type'))} LoRA · trigger <code>{_e(lora.get('trigger'))}</code> · "
+                           "trained on Krea 2 Raw · tested on Krea 2 Turbo")]
     s_now = dict(s, steps_done=list(dict.fromkeys([*s.get("steps_done", []), "report"])))
     H.append(steps_view.badges(run, s_now))
     H.append(steps_view.panels(run, s_now))
-    mine = s.get("user_choices") or {}
-    you = lambda k: " <span class='sub'>(your choice)</span>" if k in mine else ""
-    pills = [f"{_e(lora.get('type'))} LoRA{you('type')}", f"trigger <code>{_e(lora.get('trigger'))}</code>{you('trigger')}",
-             "trained on Krea 2 Raw", "tested on Krea 2 Turbo",
-             f"{len(images.list_images(run.dataset))} training images"]
+    facts = [("Trigger word", f"<code>{_e(lora.get('trigger'))}</code>",
+              "your choice" if "trigger" in mine else "start every prompt with it"),
+             ("Type", _e(lora.get("type")), "your choice" if "type" in mine else "decided by the agent")]
     if pick:
-        pills.append(f"picked <b>{_e(pick['checkpoint'].replace('step_', 'step '))}</b> at strength {pick['strength']}")
+        facts.append(("Picked", _e(pick["checkpoint"].replace("step_", "step ").replace(" 0", " ").lstrip()),
+                      f"strength {pick['strength']}"))
+    facts.append(("Training images", str(len(images.list_images(run.dataset))), "after curating"))
     if hours:
-        pills.append(f"{hours:.1f} h start to finish")
-    H.append("<div>" + "".join(f"<span class='pill'>{p}</span>" for p in pills) + "</div>")
+        facts.append(("Start to finish", f"{hours:.1f} h", "all on this PC"))
+    H.append(theme.estimates(facts))
 
     if s.get("summary"):
         H.append(f"<h2>Summary</h2><div class='card summary'>{_e(s['summary'])}</div>")
@@ -177,10 +153,7 @@ def build(run) -> Path:
 
     # --- settings
     if rec.get("settings"):
-        H.append("<h2>Settings and why</h2><div class='scroll'><table><tr><th>Setting</th><th>Value</th><th>Why</th></tr>")
-        for k, v in rec["settings"].items():
-            H.append(f"<tr><td>{_e(k)}</td><td><code>{_e(v['value'])}</code></td><td>{_e(v['why'])}</td></tr>")
-        H.append("</table></div>")
+        H.append("<h2>Settings and why</h2>" + theme.params(rec["settings"]))
 
     # --- dataset
     H.append("<h2>The dataset</h2>")
@@ -202,32 +175,17 @@ def build(run) -> Path:
             pic = f"<img src='{_rel(d, img)}' data-zoom='{_rel(d, img)}' data-group='removed' data-cap='{_e(e['why'])}' loading='lazy'>" if img.exists() else ""
             H.append(f"<div class='card'>{pic}<p><b>{_e(e['decision'])}</b><br>{_e(e['why'])}</p></div>")
         H.append("</div>")
-    caps = [p for p in images.list_images(run.dataset)][:3]
-    if caps:
-        H.append("<h3>Caption samples</h3>")
-        for p in caps:
-            t = p.with_suffix(".txt")
-            if t.exists():
-                H.append(f"<p><code>{_e(p.name)}</code> {_e(t.read_text(encoding='utf-8'))}</p>")
 
     # --- decision log
-    H.append("<h2>Every decision, in order</h2><div class='log'>")
-    for e in log:
-        cls = "entry tool" if e.get("source") == "tool" else "entry"
-        H.append(f"<div class='{cls}'><div class='t'><span class='tag'>{_e(STEP_LABELS.get(e['step'], e['step']))}</span>"
-                 f"{_e(e['time'][11:16])}{' · tool' if e.get('source') == 'tool' else ' · you' if e.get('source') == 'user' else ''}</div>"
-                 f"<div class='d'>{_e(e['decision'])}</div><div class='w'>{_e(e.get('why'))}</div></div>")
-    H.append("</div>")
+    H.append("<h2>Every decision, in order</h2>" + theme.log(log))
 
     if pick:
         H.append(f"<h2>Files</h2><p>LoRA: <code>{_e(_rel(d, pick['file']))}</code><br>Model card: <code>final/MODEL_CARD.md</code></p>")
-    H.append(f"<footer class='brand'>{theme.logo_svg(22)}<span>Made by LoRA Autopilot · decisions by Perplexity Portable Computer "
-             "(PPLX 27B, local) · vision by Qwen 4 (local) · training with AI Toolkit · everything ran on this PC</span></footer></main>")
+    H.append("</main>" + theme.footer())
     H.append(f"<script>{inspector.LIGHTBOX_JS}</script><script>{steps_view.JS}</script>")
 
     out = d / "report.html"
-    out.write_text("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-                   + "\n".join(H), encoding="utf-8")
+    out.write_text("\n".join(H), encoding="utf-8")
     if pick:
         _model_card(run, s, rec, pick, scores)
     return out
