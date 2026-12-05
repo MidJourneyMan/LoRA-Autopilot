@@ -1,41 +1,109 @@
-"""Clickable step badges for the run page (report.html, live and final): each finished (or current) step opens a panel that
-shows what happened in it: the decisions with their reasons, plus the evidence (contact
-sheets, dropped images, captions, settings, test images, the pick)."""
+"""The run page shows one view at a time: Overview, then one tab per step (Understand, Curate,
+Caption, Settings, Train, Test, Decide, Report), each with its evidence and its decisions.
+The open tab is remembered, so it stays open when the live page refreshes."""
 
 from pathlib import Path
 
-from autopilot import images, inspector, report, runs, theme
+from autopilot import evaluate, images, inspector, runs, theme
 
-CSS = "h2[id],h3[id]{scroll-margin-top:90px}h2.flash,h3.flash{color:var(--accent);border-bottom-color:var(--accent)}"
-
-
-# each step jumps to the section of the page that shows it
-TARGET = {"understand": "sec-dataset", "curate": "sec-curate", "caption": "sec-dataset", "settings": "sec-settings",
-          "train": "sec-train", "evaluate": "sec-test", "decide": "sec-decide", "report": "sec-summary"}
+CSS = """
+.tab-view[hidden]{display:none}
+.tab-view>h2:first-child{margin-top:1.4rem}
+.tab-view .state{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mid)}
+.tab-view .state.now{color:var(--accent)}
+"""
 
 JS = r"""
 (()=>{
-const T=%s;
-document.querySelectorAll('.steps button[data-step]').forEach(b=>b.addEventListener('click',()=>{
-  const el=document.getElementById(T[b.dataset.step])||document.getElementById('sec-dataset');if(!el)return;
-  el.scrollIntoView({behavior:'smooth',block:'start'});
-  document.querySelectorAll('.steps button').forEach(x=>x.classList.toggle('sel',x===b));
-  el.classList.add('flash');setTimeout(()=>{el.classList.remove('flash');b.classList.remove('sel')},1400)}));
+const KEY='tab:'+location.pathname;
+const get=()=>{try{return sessionStorage.getItem(KEY)}catch(e){return null}};
+const put=v=>{try{sessionStorage.setItem(KEY,v)}catch(e){}};
+const btns=[...document.querySelectorAll('.steps button[data-tab]')];
+function show(k){
+  if(!document.querySelector('.tab-view[data-tab="'+k+'"]'))k='overview';
+  document.querySelectorAll('.tab-view').forEach(v=>v.hidden=v.dataset.tab!==k);
+  btns.forEach(b=>b.classList.toggle('sel',b.dataset.tab===k));put(k);
+}
+btns.forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));
+show(get()||'overview');
 })();
-""" % __import__("json").dumps(TARGET)
+"""
 
 
+def _e(x):
+    return theme._e(x)
 
-def _entries(log: list, steps: tuple) -> str:
-    return theme.log([en for en in log if en["step"] in steps], show_step=False)
+
+def _later(text: str) -> str:
+    return f"<p class='results-legend'>{_e(text)}</p>"
 
 
-def _train_panel(run) -> str:
-    """Every training attempt: status, steps, speed, checkpoints, and the loss curve."""
-    from autopilot import train
+def _decisions(log: list, steps: tuple) -> str:
+    rows = [en for en in log if en["step"] in steps]
+    return ("<h3>Decisions</h3>" + theme.log(rows, show_step=False)) if rows else ""
+
+
+def _rel(run, p: Path) -> str:
+    return p.relative_to(run.dir).as_posix()
+
+
+def badges(run: runs.Run, s: dict) -> str:
+    """The tab row: Overview, then the steps (ticked when done, dot on the one running)."""
+    done = s.get("steps_done", [])
+    nxt = run.next_step()
+    out = ["<button class='overview' data-tab='overview'>Overview</button>"]
+    for st in runs.STEPS:
+        cls = "done" if st in done else "now" if st == nxt else "later"
+        out.append(f"<button class='{cls}' data-tab='{st}'>{theme.STEP_LABELS[st]}</button>")
+    return "<nav class='steps'>" + "".join(out) + "</nav>"
+
+
+# ------------------------------------------------------------------ evidence per step
+
+def _understand(run, s, log):
+    h = [f"<p class='sub'>From <code>{_e(s.get('source'))}</code> (left untouched; the agent worked on a copy).</p>"]
+    sheets = sorted(run.sheets.glob("sheet_*.jpg"))
+    if sheets:
+        h.append("<details><summary>Contact sheets (what the vision model looked at)</summary>")
+        h += [f"<div class='scroll'><img class='full' src='{_rel(run, p)}' data-zoom='{_rel(run, p)}' "
+              f"data-group='sheets' loading='lazy'></div>" for p in sheets]
+        h.append("</details>")
+    return "".join(h)
+
+
+def _curate(run, s, log):
+    kept = images.list_images(run.dataset)
+    drops = [en for en in log if en["step"] == "curate" and en.get("image")]
+    nd = sum(1 for d in drops if d["decision"].startswith("Dropped"))
+    nc = sum(1 for d in drops if d["decision"].startswith("Cropped"))
+    h = [theme.estimates([("Kept", str(len(kept)), "images"), ("Dropped", str(nd), "moved aside, never deleted"),
+                          ("Cropped", str(nc), "edges removed")])]
+    if drops:
+        h.append("<div class='removed'>")
+        for en in drops:
+            img = run.removed / (("precrop_" if en["decision"].startswith("Cropped") else "") + en["image"])
+            pic = (f"<img src='{inspector.thumb_for(run.dir, img)}' data-zoom='{_rel(run, img)}' data-group='removed' "
+                   f"data-cap='{_e(en['why'])}' loading='lazy'>") if img.exists() else ""
+            h.append(f"<div class='card'>{pic}<p><b>{_e(en['decision'])}</b><br>{_e(en['why'])}</p></div>")
+        h.append("</div>")
+    return "".join(h)
+
+
+def _caption(run, s, log):
+    return ("<p class='sub'>The training images. Hover one to read its caption; click to open it full size.</p>"
+            + inspector.gallery(run.dir, images.list_images(run.dataset), group="captions"))
+
+
+def _settings(run, s, log):
+    rec = (s.get("settings") or {}).get("settings") or {}
+    return theme.params(rec) if rec else ""
+
+
+def _train(run, s, log):
+    from autopilot import report, train
     n = train.latest_attempt(run.dir)
     if not n:
-        return "<p class='results-legend'>Training has not started yet.</p>"
+        return ""
     out = []
     for i in range(1, n + 1):
         d = train.attempt_dir(run.dir, i)
@@ -45,11 +113,11 @@ def _train_panel(run) -> str:
         ck = [c.replace("step_", "").lstrip("0") for c in p.get("checkpoints", [])]
         left = p.get("minutes_left")
         out.append(theme.estimates([
-            (f"Attempt {i}", theme._e(status), theme._e(p.get("error_kind") or "")),
+            (f"Attempt {i}", _e(status), _e(p.get("error_kind") or "")),
             ("Steps", f"{step} / {total}" if total else str(step), f"{100 * step / total:.0f}%" if total else ""),
             ("Speed", f"{p.get('sec_per_step')} s" if p.get("sec_per_step") else "–",
              f"about {left:.0f} min left" if left and status == "running" else "per step"),
-            ("Checkpoints", str(len(ck)), theme._e(", ".join(ck)) or "none yet"),
+            ("Checkpoints", str(len(ck)), _e(", ".join(ck)) or "none yet"),
         ]))
         ls = train.losses(d)
         if len(ls) > 5:
@@ -58,86 +126,100 @@ def _train_panel(run) -> str:
     return "".join(out)
 
 
-def _rel(run, p: Path) -> str:
-    return p.relative_to(run.dir).as_posix()
+def _test(run, s, log):
+    from autopilot import report
+    pick = s.get("pick") or {}
+    scores = (s.get("scores") or {}).get(f"{pick.get('strength', 1.0):.2f}") or \
+        next(iter((s.get("scores") or {}).values()), None)
+    h = []
+    if scores and scores.get("checkpoints"):
+        h.append("<h3>How every checkpoint scored</h3>")
+        h.append(f"<p class='sub'>Measured with {_e(scores.get('metric'))} against the training images, relative to the "
+                 "base model. Likeness up is the LoRA working; prompt-following down means it starts to override prompts; "
+                 "leak up means the look appears even without the trigger word.</p>")
+        rows = scores["checkpoints"]
+        chart = report._line_svg([
+            ("likeness", [(int(r["id"][5:]), r.get("likeness_gain", 0)) for r in rows], theme.CHART["likeness"]),
+            ("prompt-following", [(int(r["id"][5:]), r.get("adherence_change", 0)) for r in rows], theme.CHART["prompts"]),
+            ("leak", [(int(r["id"][5:]), r.get("leak_gain", 0)) for r in rows], theme.CHART["leak"]),
+        ], ylabel="change vs base model")
+        h.append(f"<div class='card'>{chart}</div><div class='scroll'><table><tr><th>Checkpoint</th><th>Likeness gain</th>"
+                 "<th>Prompt-following</th><th>Leak</th><th>Balance score</th></tr>")
+        for r in rows:
+            cls = " class='pick'" if r["id"] == pick.get("checkpoint") else ""
+            h.append(f"<tr{cls}><td>step {int(r['id'][5:])}{' ✓' if cls else ''}</td>"
+                     f"<td>{r.get('likeness_gain', 0):+.3f}</td><td>{r.get('adherence_change', 0):+.3f}</td>"
+                     f"<td>{r.get('leak_gain', 0):+.3f}</td><td>{r.get('score', 0):+.3f}</td></tr>")
+        h.append("</table></div>")
+    insp = inspector.section(run.dir, s, "Inspect the test images")
+    if insp:
+        h.append(insp)
+    return "".join(h)
 
 
-def panels(run: runs.Run, s: dict) -> str:
-    e = report._e
+def _decide(run, s, log, group='ba'):
+    pick = s.get("pick")
+    rd = evaluate.render_dir(run.dir)
+    if not pick:
+        return ""
+    h = ([] if group != "ba" else [theme.estimates([("Picked", f"step {int(pick['checkpoint'][5:])}", f"strength {pick['strength']}")])])         + [f"<p><b>Why step {int(pick['checkpoint'][5:])}:</b> {_e(pick.get('why'))}</p>"]
+    if rd.exists():
+        h.append("<h3>Before and after</h3><p class='sub'>Left: Krea 2 Turbo without the LoRA. Right: with the picked "
+                 "checkpoint. Same prompt, same seed. Prompts marked “no trigger” should look the same on both sides.</p>"
+                 "<div class='cmp'>")
+        seed = evaluate.seeds_for(s)[0]
+        for p in evaluate.prompts_for(s):
+            b = rd / "baseline" / f"s1.00_{p['id']}_{seed}.png"
+            a = rd / pick["checkpoint"] / f"s{pick['strength']:.2f}_{p['id']}_{seed}.png"
+            if b.exists() and a.exists():
+                label = p["text"] + (" (no trigger)" if p["kind"] == "leak" else "")
+                cb, ca = _e(f"Base model — {label}"), _e(f"{pick['checkpoint']} — {label}")
+                h.append(f"<figure><div class='pair'><img src='{inspector.thumb_for(run.dir, b)}' data-zoom='{_rel(run, b)}' "
+                         f"data-group='{group}' data-cap='{cb}' loading='lazy'><img src='{inspector.thumb_for(run.dir, a)}' "
+                         f"data-zoom='{_rel(run, a)}' data-group='{group}' data-cap='{ca}' loading='lazy'></div>"
+                         f"<figcaption>{_e(label)}</figcaption></figure>")
+        h.append("</div>")
+    return "".join(h)
+
+
+def _report(run, s, log):
+    pick = s.get("pick")
+    if not pick:
+        return ""
+    return (f"<p>LoRA: <code>{_e(_rel(run, Path(pick['file'])))}</code><br>"
+            "Model card: <code>final/MODEL_CARD.md</code></p>")
+
+
+EVIDENCE = {"understand": (_understand, ("start", "understand")), "curate": (_curate, ("curate",)),
+            "caption": (_caption, ("caption",)), "settings": (_settings, ("settings",)),
+            "train": (_train, ("train",)), "evaluate": (_test, ("evaluate",)),
+            "decide": (_decide, ("decide",)), "report": (_report, ("report",))}
+
+LATER = {"understand": "The agent looks at the whole set and decides the type, trigger word and name.",
+         "curate": "The agent drops or crops images that would hurt training, with a reason for each.",
+         "caption": "Every image gets a caption from the local vision model; the agent checks and fixes them.",
+         "settings": "Training settings, each with the reason it was chosen.",
+         "train": "Training progress, every checkpoint and the loss curve.",
+         "evaluate": "Every checkpoint rendered on Krea 2 Turbo next to the base model, measured and rated, with zoom.",
+         "decide": "The checkpoint the agent picks, why, and before/after images.",
+         "report": "The finished LoRA file and its model card."}
+
+
+def views(run: runs.Run, s: dict, overview_html: str) -> str:
+    """Every tab's content; the JS shows one at a time."""
     log = run.read_log()
     done = s.get("steps_done", [])
     nxt = run.next_step()
-    P = {}
-
-    # understand
-    sheets = sorted(run.sheets.glob("sheet_*.jpg"))
-    h = [_entries(log, ("start", "understand"))]
-    if sheets:
-        h.append("<h4>What the vision model looked at</h4>")
-        h += [f"<img class='full' src='{_rel(run, p)}' data-zoom='{_rel(run, p)}' data-group='sheets' loading='lazy'>"
-              for p in sheets]
-    P["understand"] = "".join(h)
-
-    # curate
-    kept = images.list_images(run.dataset)
-    drops = [en for en in log if en["step"] == "curate" and en.get("image")]
-    h = [f"<p><b>{len(kept)}</b> images kept, <b>{sum(1 for d in drops if d['decision'].startswith('Dropped'))}</b> dropped, "
-         f"<b>{sum(1 for d in drops if d['decision'].startswith('Cropped'))}</b> cropped.</p>"]
-    if drops:
-        h.append("<div class='removed'>")
-        for en in drops:
-            img = run.removed / (("precrop_" if en["decision"].startswith("Cropped") else "") + en["image"])
-            pic = (f"<img src='{inspector.thumb_for(run.dir, img)}' data-zoom='{_rel(run, img)}' data-group='removed' "
-                   f"data-cap='{e(en['why'])}' loading='lazy'>") if img.exists() else ""
-            h.append(f"<div class='card'>{pic}<p><b>{e(en['decision'])}</b><br>{e(en['why'])}</p></div>")
-        h.append("</div>")
-    h.append(_entries([en for en in log if not en.get("image")], ("curate",)))
-    P["curate"] = "".join(h)
-
-    # caption
-    h = ["<p class='sub'>Hover an image to read its caption; click to open it full size.</p>",
-         inspector.gallery(run.dir, kept, group="captions"), "<h4 style='margin-top:16px'>Decisions</h4>",
-         _entries(log, ("caption",))]
-    P["caption"] = "".join(h)
-
-    # settings
-    rec = (s.get("settings") or {}).get("settings") or {}
-    h = []
-    if rec:
-        h.append(theme.params(rec))
-    h.append(_entries(log, ("settings",)))
-    P["settings"] = "".join(h)
-
-    # train
-    P["train"] = _train_panel(run) + "<h4>Decisions</h4>" + _entries(log, ("train",))
-
-    # test
-    P["evaluate"] = _entries(log, ("evaluate",)) + (
-        "<p class='sub'>The test images are in the inspector below.</p>" if (run.dir / "renders").exists() else "")
-
-    # decide
-    pk = s.get("pick")
-    P["decide"] = ((f"<p><b>Picked {e(pk['checkpoint'].replace('step_', 'step '))} at strength {pk['strength']}.</b><br>"
-                    f"{e(pk['why'])}</p><p class='sub'>File: <code>{e(pk['file'])}</code></p>") if pk else "") \
-        + _entries(log, ("decide",))
-
-    # report
-    P["report"] = _entries(log, ("report",))
-
-    out = []
-    for st in runs.STEPS:
-        if st in done or st == nxt:
-            out.append(f"<div class='steppanel' data-step='{st}' hidden><span class='close'>close ✕</span>"
-                       f"<h3>{report.STEP_LABELS[st]}</h3>{P.get(st, '')}</div>")
+    out = [f"<section class='tab-view' data-tab='overview'>{overview_html}</section>"]
+    for i, st in enumerate(runs.STEPS, 1):
+        state = "done" if st in done else "now" if st == nxt else "later"
+        label = {"done": "✓ done", "now": "● in progress", "later": "not started yet"}[state]
+        fn, steps = EVIDENCE[st]
+        body = fn(run, s, log) + _decisions(log, steps) if state != "later" else ""
+        if not body.strip():
+            body = _later(LATER[st])
+        if st == "report":
+            body += ("<h3>Every decision, in order</h3>" + theme.log(log)) if log else ""
+        out.append(f"<section class='tab-view' data-tab='{st}' hidden><h2>{i:02d} · {theme.STEP_LABELS[st]} "
+                   f"<span class='state {state}'>· {label}</span></h2>{body}</section>")
     return "".join(out)
-
-
-def badges(run: runs.Run, s: dict) -> str:
-    done = s.get("steps_done", [])
-    nxt = run.next_step()
-    out = []
-    for st in runs.STEPS:
-        cls = "done" if st in done else "now" if st == nxt else ""
-        dis = "" if cls else " disabled"
-        out.append(f"<button class='{cls}' data-step='{st}'{dis}>{report.STEP_LABELS[st]}</button>")
-    return "<div class='steps'>" + "".join(out) + "<span class='hint'>click a step to jump to it</span></div>"
