@@ -142,14 +142,12 @@ def start() -> dict:
                 "Something else is using the GPU (a training job, a render, or another model). "
                 "Check with: gpu")
         log = open(config.state_dir() / "vision.log", "w", encoding="utf-8")
-        flags = 0
-        if os.name == "nt":
-            flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW  # hidden console: children never pop a window
-        proc = subprocess.Popen(
+        from autopilot import jobs
+        proc = jobs.detached(
             [str(server), "-m", str(model), "--mmproj", str(mmproj), "-ngl", "999",
              "-c", str(cfg.get("context", 32768)), "-np", "1",
              "--host", "127.0.0.1", "--port", str(cfg["port"])],
-            stdout=log, stderr=subprocess.STDOUT, creationflags=flags,
+            stdout=log, stderr=subprocess.STDOUT,
         )
         (config.state_dir() / PID_FILE).write_text(json.dumps({"pid": proc.pid, "started": time.time()}))
     finally:

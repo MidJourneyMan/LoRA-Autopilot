@@ -10,18 +10,30 @@ from pathlib import Path
 from autopilot import config
 
 RUNNER = Path(__file__).parent / "backends" / "job_runner.py"
+BREAKAWAY = 0x01000000  # CREATE_BREAKAWAY_FROM_JOB
+
+
+def detached(args: list, **kw) -> subprocess.Popen:
+    """Start a process that outlives whoever started it. Perplexity runs MCP servers in a Windows
+    job object and kills the whole job when the server restarts; breaking away keeps training,
+    the guardian and the vision model alive. Hidden console, so nothing pops up on screen."""
+    flags = 0
+    if os.name == "nt":
+        flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+        try:
+            return subprocess.Popen(args, creationflags=flags | BREAKAWAY, **kw)
+        except OSError:
+            pass  # the job does not allow breakaway: start normally
+    return subprocess.Popen(args, creationflags=flags, **kw)
 
 
 def launch(job_dir: Path, cwd: Path, cmd: list[str]) -> bool:
     """Start cmd detached; job_dir gets job.log and status.json. True once the runner reports in."""
     job_dir.mkdir(parents=True, exist_ok=True)
     (job_dir / "status.json").unlink(missing_ok=True)
-    flags = 0
-    if os.name == "nt":
-        flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW  # hidden console: children never pop a window
-    subprocess.Popen([sys.executable, str(RUNNER), str(job_dir), str(cwd), *map(str, cmd)],
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-                     creationflags=flags, close_fds=True, env=config.model_env())
+    detached([sys.executable, str(RUNNER), str(job_dir), str(cwd), *map(str, cmd)],
+             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+             close_fds=True, env=config.model_env())
     for _ in range(60):
         if (job_dir / "status.json").exists():
             return True

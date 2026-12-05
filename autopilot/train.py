@@ -155,7 +155,8 @@ def _total_steps(d: Path) -> int:
 def losses(d: Path) -> list[tuple[int, float]]:
     """(step, loss) pairs parsed from the progress bar, one per step."""
     seen = {}
-    for m in PROGRESS_RE.finditer(jobs.read_log(d)):
+    earlier = "".join(f.read_text(encoding="utf-8", errors="replace") for f in sorted(d.glob("job.*.log")))
+    for m in PROGRESS_RE.finditer(earlier + jobs.read_log(d)):  # job.0.log = before a resume
         step, loss = int(m.group(1)), float(m.group(5))
         seen[step] = loss
     return sorted(seen.items())

@@ -71,13 +71,11 @@ def ensure(run_id: str) -> bool:
             return False
         _beat_file().parent.mkdir(parents=True, exist_ok=True)
         _beat_file().write_text(json.dumps({"pid": None, "run": run_id, "time": time.time()}), encoding="utf-8")
-        flags = 0
-        if os.name == "nt":
-            flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW  # hidden console: children never pop a window
+        from autopilot import jobs
         env = {**config.model_env(), ENV_FLAG: "1"}
-        subprocess.Popen([sys.executable, "-m", "autopilot.guard", run_id],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-                         creationflags=flags, close_fds=True, env=env, cwd=str(config.ROOT))
+        jobs.detached([sys.executable, "-m", "autopilot.guard", run_id],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                      close_fds=True, env=env, cwd=str(config.ROOT))
         return True
     except Exception:
         return False

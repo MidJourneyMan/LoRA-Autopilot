@@ -243,6 +243,7 @@ footer{max-width:1280px;margin:0 auto;padding:24px 20px;border-top:1px solid var
 .footer-runs{text-transform:uppercase;letter-spacing:.1em}
 .footer-links{display:flex;gap:16px;font-weight:700;text-transform:uppercase;letter-spacing:.12em}
 footer a{color:var(--ink)}
+.home-links a:hover,.home-links a:focus-visible,footer a:hover,footer a:focus-visible,main a:hover{color:var(--accent);text-decoration-color:var(--accent)}
 
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:var(--paper)}
 ::-webkit-scrollbar-thumb{background:var(--hairline)}::-webkit-scrollbar-thumb:hover{background:var(--mid)}
