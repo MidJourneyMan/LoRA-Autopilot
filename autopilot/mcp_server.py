@@ -83,7 +83,8 @@ def stop_bad_dataset(reason: str, why: str, images: str = "") -> str:
 
 @server.tool()
 def status() -> str:
-    """Where the current run is: LoRA type/trigger/name, steps done, next step and what to do.
+    """Where the run already going is: LoRA type/trigger/name, steps done, next step and what to do.
+    Not for a new request: when the user asks to make a LoRA from a folder, call `start` (a new run).
     Also answers "is it done?": `tell_user` is a plain answer to give the user as is."""
     return _run("status")
 

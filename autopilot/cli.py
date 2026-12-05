@@ -176,7 +176,10 @@ def cmd_status(a):
     nxt = run.next_step()
     from autopilot import live
     live.safe_write(run)
+    finished = nxt is None or s.get("halted") or s.get("stopped_by_user")
     out({"ok": True, "done": nxt is None, "tell_user": _plain_status(run, s, nxt),
+         **({"for_agent": f"This is the last run ({run.id}), and it is over. If the user asked for a NEW LoRA, "
+                          "call start with their folder now; do not reuse this run."} if finished else {}),
          "run_id": run.id, "page": str(live.page(run)), "run_dir": str(run.dir), "source": s["source"],
          "lora": s["lora"], "steps_done": s["steps_done"], "next_step": nxt,
          "next_hint": runs.NEXT_HINT.get(nxt, "Run complete."),

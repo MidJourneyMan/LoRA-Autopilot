@@ -17,6 +17,7 @@ Every tool returns one JSON object. Read `ok` first; if it is false, read `error
 
 ## Golden rules
 
+0. **When the user asks to make a LoRA from a folder, call `start` first: it is always a new run, even if an earlier run used the same folder or the same name.** Never answer a new request with an old run's result.
 1. **Never touch the user's original folder.** `start` makes a working copy; every other tool works on the copy.
 2. **Every decision gets logged with a real reason** that names the evidence: image numbers, counts, what you saw. Bad: "dropped a bad image". Good: "Dropped 7: motion blur on the face, sharpness 0.18 of the set median".
 3. **Don't ask the user anything.** If something is unclear, decide, and log the reasoning.
