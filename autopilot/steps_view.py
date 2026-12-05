@@ -31,6 +31,34 @@ def _entries(log: list, steps: tuple) -> str:
     return theme.log([en for en in log if en["step"] in steps], show_step=False)
 
 
+def _train_panel(run) -> str:
+    """Every training attempt: status, steps, speed, checkpoints, and the loss curve."""
+    from autopilot import train
+    n = train.latest_attempt(run.dir)
+    if not n:
+        return "<p class='results-legend'>Training has not started yet.</p>"
+    out = []
+    for i in range(1, n + 1):
+        d = train.attempt_dir(run.dir, i)
+        p = train.progress(d)
+        step, total = p.get("step", 0), p.get("total_steps", 0) or 0
+        status = {"running": "running", "done": "finished", "failed": "failed"}.get(p.get("status"), p.get("status") or "?")
+        ck = [c.replace("step_", "").lstrip("0") for c in p.get("checkpoints", [])]
+        left = p.get("minutes_left")
+        out.append(theme.estimates([
+            (f"Attempt {i}", theme._e(status), theme._e(p.get("error_kind") or "")),
+            ("Steps", f"{step} / {total}" if total else str(step), f"{100 * step / total:.0f}%" if total else ""),
+            ("Speed", f"{p.get('sec_per_step')} s" if p.get("sec_per_step") else "–",
+             f"about {left:.0f} min left" if left and status == "running" else "per step"),
+            ("Checkpoints", str(len(ck)), theme._e(", ".join(ck)) or "none yet"),
+        ]))
+        ls = train.losses(d)
+        if len(ls) > 5:
+            out.append("<div class='card'>" + report._line_svg(
+                [("loss (smoothed)", report._smooth(ls), theme.CHART["loss"])], ylabel="loss") + "</div>")
+    return "".join(out)
+
+
 def _rel(run, p: Path) -> str:
     return p.relative_to(run.dir).as_posix()
 
@@ -82,7 +110,7 @@ def panels(run: runs.Run, s: dict) -> str:
     P["settings"] = "".join(h)
 
     # train
-    P["train"] = _entries(log, ("train",))
+    P["train"] = _train_panel(run) + "<h4>Decisions</h4>" + _entries(log, ("train",))
 
     # test
     P["evaluate"] = _entries(log, ("evaluate",)) + (
