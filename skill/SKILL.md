@@ -21,13 +21,20 @@ Every tool returns one JSON object. Read `ok` first; if it is false, read `error
 2. **Every decision gets logged with a real reason** that names the evidence: image numbers, counts, what you saw. Bad: "dropped a bad image". Good: "Dropped 7: motion blur on the face, sharpness 0.18 of the set median".
 3. **Don't ask the user anything.** If something is unclear, decide, and log the reasoning.
 4. **If you lose track, call `status`.** It says which step is next. If a session restarts, `status` lets you continue the same run.
-5. **Never stop before the report is built.** A run takes hours and one task is meant to cover all of it. While training or rendering runs, keep calling `wait`, as many times as it takes. Never end your turn early, never say the run "can't finish in one session", never ask the user to come back or to say "continue". (A guardian finishes the run if you are cut off, but the decisions are your job.)
-6. **Use a made-up trigger word**: 5 to 8 lowercase letters that aren't a real word or name, like `zqvelt` or `mrkvon`. Never use names of real people, brands, studios or existing characters, even if the vision model suggests one.
+5. **The user's choices win.** A trigger, name, type or note the user gave is never changed (see step 1).
+6. **Never stop before the report is built.** A run takes hours and one task is meant to cover all of it. While training or rendering runs, keep calling `wait`, as many times as it takes. Never end your turn early, never say the run "can't finish in one session", never ask the user to come back or to say "continue". (A guardian finishes the run if you are cut off, but the decisions are your job.)
+7. **Use a made-up trigger word** (when the user did not give one): 5 to 8 lowercase letters that aren't a real word or name, like `zqvelt` or `mrkvon`. Never use names of real people, brands, studios or existing characters, even if the vision model suggests one.
 
 ## Workflow
 
 ### 1. Start
 `start(folder="<image folder>")`
+
+If the user's message fixes the **trigger word**, **name** or **type**, or says what they want, pass exactly that and nothing they did not say:
+
+`start(folder="D:\\my\\images", trigger="mjmronin", name="Neon Ronin", note="focus on the lighting, not the characters")`
+
+What the user fixed is final: keep it in `set_lora` and everywhere else. You decide only what they left open. Their `note` applies to every step (curating, captions, test prompts, the pick). `status` always repeats the user's choices.
 
 Read the scan: image count, sizes, duplicate groups, much softer images. (To continue an existing run instead, call `status`.)
 

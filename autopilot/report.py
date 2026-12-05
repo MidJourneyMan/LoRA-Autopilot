@@ -109,7 +109,9 @@ def build(run) -> Path:
          f"<style>{CSS}</style><main>"]
     H.append(f"<div class='sub'>LoRA Autopilot · run {_e(run.id)}</div>")
     H.append(f"<h1>{_e(lora.get('name'))}</h1>")
-    pills = [f"{_e(lora.get('type'))} LoRA", f"trigger <code>{_e(lora.get('trigger'))}</code>",
+    mine = s.get("user_choices") or {}
+    you = lambda k: " <span class='sub'>(your choice)</span>" if k in mine else ""
+    pills = [f"{_e(lora.get('type'))} LoRA{you('type')}", f"trigger <code>{_e(lora.get('trigger'))}</code>{you('trigger')}",
              "trained on Krea 2 Raw", "tested on Krea 2 Turbo",
              f"{len(images.list_images(run.dataset))} training images"]
     if pick:
@@ -210,7 +212,7 @@ def build(run) -> Path:
     for e in log:
         cls = "entry tool" if e.get("source") == "tool" else "entry"
         H.append(f"<div class='{cls}'><div class='t'><span class='tag'>{_e(STEP_LABELS.get(e['step'], e['step']))}</span>"
-                 f"{_e(e['time'][11:16])}{' · tool' if e.get('source') == 'tool' else ''}</div>"
+                 f"{_e(e['time'][11:16])}{' · tool' if e.get('source') == 'tool' else ' · you' if e.get('source') == 'user' else ''}</div>"
                  f"<div class='d'>{_e(e['decision'])}</div><div class='w'>{_e(e.get('why'))}</div></div>")
     H.append("</div>")
 

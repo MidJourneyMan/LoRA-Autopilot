@@ -74,6 +74,13 @@ def cmd_start(a):
     files = images.list_images(src)
     if not files:
         fail(f"No images found in {src}")
+    user = {k: v.strip() for k, v in (("type", a.type), ("trigger", a.trigger), ("name", a.name)) if v and v.strip()}
+    if "type" in user:
+        user["type"] = user["type"].lower()
+        if user["type"] not in captions.TYPES:
+            fail(f"type must be one of {captions.TYPES}")
+    if "trigger" in user:
+        user["trigger"] = user["trigger"].lower()
     run = runs.create(src, note=a.note or "")
     for p in files:
         shutil.copy2(p, run.dataset / p.name)  # originals are never touched
@@ -82,9 +89,27 @@ def cmd_start(a):
     run.update(scan=_scan_summary(scan, False))
     run.log("start", f"Started run on {len(files)} images from {src}",
             "Working copy made; the original folder is read-only for the rest of the run.", source="tool")
-    out({"ok": True, "run_id": run.id, "run_dir": str(run.dir), "images": len(files),
+    if user or a.note:
+        run.update(user_choices=user, lora={**run.state()["lora"], **user})
+        said = ", ".join(f"{k} = {v}" for k, v in user.items())
+        run.log("start", "The user chose " + (said or "no fixed values"),
+                (f"User note: {a.note}" if a.note else "") or "Fixed by the user; the agent decides everything else.",
+                source="user")
+    out({"ok": True, "run_id": run.id, **_user_part(run.state()), "run_dir": str(run.dir), "images": len(files),
          "contact_sheets": [str(p) for p in sheets], "scan": _scan_summary(scan, False),
          "next": runs.NEXT_HINT["understand"]})
+
+
+def _user_part(s: dict) -> dict:
+    """What the user fixed when starting, so the agent never loses it."""
+    user, note = s.get("user_choices") or {}, s.get("note")
+    if not user and not note:
+        return {}
+    left = [k for k in ("type", "trigger", "name") if k not in user]
+    return {"user_choices": user, "user_note": note or None,
+            "user_rule": ("The user fixed " + (", ".join(user) or "nothing") + ": keep these exactly. "
+                          + (f"You decide: {', '.join(left)}. " if left else "")
+                          + ("Follow the user's note in every step it applies to." if note else ""))}
 
 
 def cmd_status(a):
@@ -100,7 +125,7 @@ def cmd_status(a):
          "lora": s["lora"], "steps_done": s["steps_done"], "next_step": nxt,
          "next_hint": runs.NEXT_HINT.get(nxt, "Run complete."),
          "images_in_dataset": len(images.list_images(run.dataset)),
-         "vision": vision.status(), "log_entries": len(run.read_log())})
+         "vision": vision.status(), "log_entries": len(run.read_log()), **_user_part(s)})
 
 
 def cmd_scan(a):
@@ -160,6 +185,15 @@ def cmd_set(a):
         changes["trigger"] = a.trigger.strip()
     if a.name:
         changes["name"] = a.name.strip()
+    user = s.get("user_choices") or {}
+    clash = {k: v for k, v in changes.items() if k in user and v.lower() != user[k].lower()}
+    if clash:
+        fail("The user chose " + ", ".join(f"{k} = {user[k]!r}" for k in clash)
+             + " when starting this run. Keep it; set only what the user left open.", user_choices=user)
+    changes = {k: v for k, v in changes.items() if k not in user}
+    if not changes and all(lora.values()):
+        run.mark_done("understand")
+        out({"ok": True, "lora": lora, "note": "Everything was already set by the user.", "next_step": run.next_step()})
     if not changes:
         fail("Nothing to set. Use --type, --trigger and/or --name.")
     lora.update(changes)
@@ -218,7 +252,8 @@ def cmd_caption(a):
         fail("Set the LoRA type and trigger word first: autopilot set --type ... --trigger ...")
     if "curate" not in run.state()["steps_done"]:
         run.mark_done("curate")
-    res = captions.caption_folder(run.dataset, lora["type"], lora["trigger"], note=a.note or "",
+    res = captions.caption_folder(run.dataset, lora["type"], lora["trigger"],
+                                  note="; ".join(x for x in (run.state().get("note"), a.note) if x),
                                   overwrite=a.overwrite)
     run.log("caption", f"Captioned {res['captioned']} images with {vision.status()['model']}",
             f"Rules: {lora['type']} captions" + (f"; note: {a.note}" if a.note else ""), source="tool",
@@ -309,7 +344,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("start", help="Start a run from an image folder")
-    p.add_argument("folder"); p.add_argument("--note")
+    p.add_argument("folder"); p.add_argument("--note", help="the user's wishes, in their words")
+    p.add_argument("--trigger"); p.add_argument("--name"); p.add_argument("--type")
     p.set_defaults(fn=cmd_start)
 
     sub.add_parser("status", help="Where the run is and what's next").set_defaults(fn=cmd_status)

@@ -22,7 +22,7 @@ INSTRUCTIONS = (
     "background: start them, then call `wait` repeatedly."
 )
 
-server = MCPServer(name="lora-autopilot", instructions=INSTRUCTIONS, version="0.2.0")
+server = MCPServer(name="lora-autopilot", instructions=INSTRUCTIONS, version="0.3.0")
 
 
 def _run(*args: str, timeout: int = 1800) -> str:
@@ -50,10 +50,13 @@ def _opt(flag: str, value) -> list[str]:
 # ------------------------------------------------------------------ run + dataset
 
 @server.tool()
-def start(folder: str, note: str = "") -> str:
+def start(folder: str, trigger: str = "", name: str = "", type: str = "", note: str = "") -> str:
     """Start a new run from a folder of images. Makes a working copy (the original folder is never
-    changed), scans it and builds contact sheets. Returns the run id and a scan summary."""
-    return _run("start", folder, *_opt("--note", note))
+    changed), scans it and builds contact sheets. Returns the run id and a scan summary.
+    Pass only what the USER asked for: `trigger`, `name`, `type` (style | character | object) and
+    `note` (their wishes in their own words). Whatever the user fixes is kept; you decide the rest."""
+    return _run("start", folder, *_opt("--trigger", trigger), *_opt("--name", name), *_opt("--type", type),
+                *_opt("--note", note))
 
 
 @server.tool()
