@@ -19,13 +19,19 @@ const KEY='tab:'+location.pathname;
 const get=()=>{try{return sessionStorage.getItem(KEY)}catch(e){return null}};
 const put=v=>{try{sessionStorage.setItem(KEY,v)}catch(e){}};
 const btns=[...document.querySelectorAll('.steps button[data-tab]')];
+const nav=document.querySelector('.steps');
+const NOWKEY='now:'+location.pathname, now=nav&&nav.dataset.now;
+let last=null;try{last=sessionStorage.getItem(NOWKEY)}catch(e){}
 function show(k){
   if(!document.querySelector('.tab-view[data-tab="'+k+'"]'))k='overview';
   document.querySelectorAll('.tab-view').forEach(v=>v.hidden=v.dataset.tab!==k);
   btns.forEach(b=>b.classList.toggle('sel',b.dataset.tab===k));put(k);
 }
 btns.forEach(b=>b.addEventListener('click',()=>{show(b.dataset.tab);scrollTo({top:0})}));
-show(get()||'overview');
+// follow the run: when it reaches a new step, open that step's tab once; a tab the viewer
+// picks stays open until the next step starts
+if(now&&now!==last){show(now);try{sessionStorage.setItem(NOWKEY,now)}catch(e){}}
+else show(get()||now||'overview');
 })();
 """
 
@@ -47,15 +53,16 @@ def _rel(run, p: Path) -> str:
     return p.relative_to(run.dir).as_posix()
 
 
-def badges(run: runs.Run, s: dict) -> str:
-    """The tab row: Overview, then the steps (ticked when done, dot on the one running)."""
+def badges(run: runs.Run, s: dict, now: str | None = None) -> str:
+    """The tab row: Overview, then the steps (ticked when done, dot on the one running).
+    `now` = the tab the page should follow to (the current step while live, Overview at the end)."""
     done = s.get("steps_done", [])
     nxt = run.next_step()
     out = ["<button class='overview' data-tab='overview'>Overview</button>"]
     for st in runs.STEPS:
         cls = "done" if st in done else "now" if st == nxt else "later"
         out.append(f"<button class='{cls}' data-tab='{st}'>{theme.STEP_LABELS[st]}</button>")
-    return "<nav class='steps'>" + "".join(out) + "</nav>"
+    return (f"<nav class='steps' data-now='{now}'>" if now else "<nav class='steps'>") + "".join(out) + "</nav>"
 
 
 # ------------------------------------------------------------------ evidence per step
