@@ -71,137 +71,54 @@ def _later(text: str) -> str:
 
 
 def build(run, live: bool = False) -> Path:
-    """The run page. Same sections in the same order during the run (live=True: adds the Now card,
-    reloads itself) and at the end (the final report). Empty sections say when they fill in."""
+    """The run page: the steps in order, each with its evidence and decisions. The same page during
+    the run (live=True: adds the Now card and reloads itself) and at the end (the final report)."""
+    from autopilot import live as live_mod
     s = run.state()
     d = run.dir
     lora, pick = s["lora"], s.get("pick") or {}
     log = run.read_log()
-    attempt = s.get("trained_attempt") or train.latest_attempt(d)
-    adir = train.attempt_dir(d, attempt) if attempt else None
     rec = s.get("settings") or {}
     scores = (s.get("scores") or {}).get(f"{pick.get('strength', 1.0):.2f}") or \
         next(iter((s.get("scores") or {}).values()), None)
     started = datetime.fromtimestamp(s.get("started_unix", 0)) if s.get("started_unix") else None
     hours = (datetime.now() - started).total_seconds() / 3600 if started else None
-
-    name = lora.get("name") or "LoRA"
+    name = lora.get("name") or "New LoRA"
     mine = s.get("user_choices") or {}
-    from autopilot import live as live_mod
+    s_now = s if live else dict(s, steps_done=list(dict.fromkeys([*s.get("steps_done", []), "report"])))
+
     tagline = (f"<span class='live'>●</span> Live · run {_e(run.id)} · updated {datetime.now():%H:%M:%S} · refreshes every 15 s"
                if live else f"Report · run {_e(run.id)}")
     sub = " · ".join(x for x in (f"{_e(lora['type'])} LoRA" if lora.get("type") else "type not decided yet",
                                 f"trigger <code>{_e(lora['trigger'])}</code>" if lora.get("trigger") else "",
                                 "trained on Krea 2 Raw · tested on Krea 2 Turbo") if x)
     H = [theme.head(("LIVE · " if live else "") + f"{name} · LoRA Autopilot"), f"<style>{CSS}</style>",
-         theme.header(tagline), "<main>", theme.title(name, sub)]
-    s_now = s if live else dict(s, steps_done=list(dict.fromkeys([*s.get("steps_done", []), "report"])))
-    H.append(steps_view.badges(run, s_now))
-    H.append(steps_view.panels(run, s_now))
+         theme.header(tagline), "<main>", theme.title(name, sub), steps_view.badges(run, s_now)]
+
     dash = "<span style='color:var(--mid)'>–</span>"
-    facts = [("Trigger word", f"<code>{_e(lora['trigger'])}</code>" if lora.get("trigger") else dash,
-              "your choice" if "trigger" in mine else "start every prompt with it" if lora.get("trigger") else "after Understand"),
-             ("Type", _e(lora.get("type")) if lora.get("type") else dash,
-              "your choice" if "type" in mine else "decided by the agent" if lora.get("type") else "after Understand"),
-             ("Picked", _e("step " + str(int(pick["checkpoint"][5:]))) if pick else dash,
-              f"strength {pick['strength']}" if pick else "after Decide"),
-             ("Training images", str(len(images.list_images(run.dataset))), "after curating" if "curate" in s.get("steps_done", []) else "so far"),
-             ("Start to finish" if not live else "Running for", f"{hours:.1f} h" if hours else dash, "all on this PC")]
-    H.append(theme.estimates(facts))
+    H.append(theme.estimates([
+        ("Trigger word", f"<code>{_e(lora['trigger'])}</code>" if lora.get("trigger") else dash,
+         "your choice" if "trigger" in mine else "start every prompt with it" if lora.get("trigger") else "after Understand"),
+        ("Type", _e(lora.get("type")) if lora.get("type") else dash,
+         "your choice" if "type" in mine else "decided by the agent" if lora.get("type") else "after Understand"),
+        ("Picked", f"step {int(pick['checkpoint'][5:])}" if pick else dash, f"strength {pick['strength']}" if pick else "after Decide"),
+        ("Training images", str(len(images.list_images(run.dataset))), "after curating" if "curate" in s.get("steps_done", []) else "so far"),
+        ("Running for" if live else "Start to finish", f"{hours:.1f} h" if hours else dash, "all on this PC"),
+    ]))
     if live:
         H.append(live_mod.now_card(run, s))
-
     H.append("<h2>Summary</h2>")
     H.append(f"<div class='card summary'>{_e(s['summary'])}</div>" if s.get("summary")
              else _later("The agent writes a short summary at the end of the run."))
 
-    # --- the pick, side by side with the base model
-    rd = evaluate.render_dir(d)
-    H.append("<h2>Before and after</h2>")
-    if not (pick and rd.exists()):
-        H.append(_later("Appears once the agent picks the best checkpoint (Decide step)."))
-    else:
-        H.append(f"<p class='sub'>Left: Krea 2 Turbo without the LoRA. Right: with <b>{_e(pick['checkpoint'])}</b> "
-                 f"at strength {pick['strength']}. Same prompt, same seed. Prompts marked “no trigger” should look the same on both sides.</p>")
-        H.append(f"<p><b>Why this checkpoint:</b> {_e(pick.get('why'))}</p><div class='cmp'>")
-        seed = evaluate.seeds_for(s)[0]
-        for p in evaluate.prompts_for(s):
-            b = rd / "baseline" / f"s1.00_{p['id']}_{seed}.png"
-            a = rd / pick["checkpoint"] / f"s{pick['strength']:.2f}_{p['id']}_{seed}.png"
-            if b.exists() and a.exists():
-                label = p["text"] + (" (no trigger)" if p["kind"] == "leak" else "")
-                cb, ca = _e(f"Base model — {label}"), _e(f"{pick['checkpoint']} — {label}")
-                H.append(f"<figure><div class='pair'><img src='{inspector.thumb_for(d, b)}' data-zoom='{_rel(d, b)}' data-group='ba' data-cap='{cb}' loading='lazy'>"
-                         f"<img src='{inspector.thumb_for(d, a)}' data-zoom='{_rel(d, a)}' data-group='ba' data-cap='{ca}' loading='lazy'></div>"
-                         f"<figcaption>{_e(label)}</figcaption></figure>")
-        H.append("</div>")
-
-    # --- scores
-    H.append("<h2>How every checkpoint scored</h2>")
-    if not (scores and scores.get("checkpoints")):
-        H.append(_later("Appears after the Test step: every checkpoint is rendered and measured against the base model."))
-    else:
-        H.append(f"<p class='sub'>Measured with {_e(scores.get('metric'))} against the training images, relative to the base model. "
-                 "Likeness up is the LoRA working; prompt-following down means it starts to override prompts; "
-                 "leak up means the look appears even without the trigger word.</p>")
-        rows = scores["checkpoints"]
-        chart = _line_svg([
-            ("likeness", [(int(r["id"][5:]), r.get("likeness_gain", 0)) for r in rows], theme.CHART["likeness"]),
-            ("prompt-following", [(int(r["id"][5:]), r.get("adherence_change", 0)) for r in rows], theme.CHART["prompts"]),
-            ("leak", [(int(r["id"][5:]), r.get("leak_gain", 0)) for r in rows], theme.CHART["leak"]),
-        ], ylabel="change vs base model")
-        H.append(f"<div class='card'>{chart}</div><div class='scroll'><table><tr><th>Checkpoint</th><th>Likeness gain</th>"
-                 "<th>Prompt-following</th><th>Leak</th><th>Balance score</th></tr>")
-        for r in rows:
-            cls = " class='pick'" if r["id"] == pick.get("checkpoint") else ""
-            H.append(f"<tr{cls}><td>{_e(r['id'].replace('step_', 'step '))}{' ✓' if cls else ''}</td>"
-                     f"<td>{r.get('likeness_gain', 0):+.3f}</td><td>{r.get('adherence_change', 0):+.3f}</td>"
-                     f"<td>{r.get('leak_gain', 0):+.3f}</td><td>{r.get('score', 0):+.3f}</td></tr>")
-        H.append("</table></div>")
-
-    insp = inspector.section(d, s)
-    H.append(insp or "<h2>Inspect the results</h2>" + _later(
-        "Test images appear here while the Test step runs: base model and every checkpoint, side by side, with zoom."))
-
-    # --- training curve
-    H.append("<h2>Training</h2>")
-    ls = train.losses(adir) if adir and adir.exists() else []
-    H.append(f"<div class='card'>{_line_svg([('loss (smoothed)', _smooth(ls), theme.CHART['loss'])], ylabel='loss')}</div>"
-             if len(ls) > 5 else _later("The loss curve appears here once training is under way."))
-
-    # --- settings
-    H.append("<h2>Settings and why</h2>")
-    H.append(theme.params(rec["settings"]) if rec.get("settings") else _later("Appears after the Settings step."))
-
-    # --- dataset
-    H.append("<h2>The dataset</h2>")
-    src = s.get("source")
-    H.append(f"<p class='sub'>From <code>{_e(src)}</code> (left untouched). The agent worked on a copy.</p>")
-    H.append("<p class='sub'>Hover an image to read its caption; click to open it full size.</p>")
-    H.append(inspector.gallery(d, images.list_images(run.dataset)))
-    if not live:  # the final report shows the sheets of the final dataset
+    if not live:  # the final report shows the contact sheets of the final dataset
         for old in run.sheets.glob("sheet_*.jpg"):
             old.unlink()
         images.contact_sheets(images.list_images(run.dataset), run.sheets)
-    H.append("<details><summary>Contact sheets (what the vision model saw)</summary>")
-    for sh in sorted(run.sheets.glob("sheet_*.jpg")):
-        H.append(f"<div class='scroll'><img class='full' src='{_rel(d, sh)}' data-zoom='{_rel(d, sh)}' data-group='sheets' loading='lazy'></div>")
-    H.append("</details>")
-    drops = [e for e in log if e["step"] == "curate" and e.get("image")]
-    if drops:
-        H.append("<h3>Removed or cropped</h3><div class='removed'>")
-        for e in drops:
-            img = run.removed / (("precrop_" if e["decision"].startswith("Cropped") else "") + e["image"])
-            pic = f"<img src='{_rel(d, img)}' data-zoom='{_rel(d, img)}' data-group='removed' data-cap='{_e(e['why'])}' loading='lazy'>" if img.exists() else ""
-            H.append(f"<div class='card'>{pic}<p><b>{_e(e['decision'])}</b><br>{_e(e['why'])}</p></div>")
-        H.append("</div>")
+    H.append(steps_view.sections(run, s_now))
 
-    # --- decision log
-    H.append("<h2>Every decision, in order</h2>" + theme.log(log))
-
-    H.append("<h2>Files</h2>")
-    H.append(f"<p>LoRA: <code>{_e(_rel(d, pick['file']))}</code><br>Model card: <code>final/MODEL_CARD.md</code></p>"
-             if pick else _later("The finished LoRA and its model card appear here after the Decide step."))
+    H.append("<h2>Every decision, in order</h2><details><summary>Show the full decision log "
+             f"({len(log)} entries)</summary>" + theme.log(log) + "</details>")
     H.append("</main>" + theme.footer())
     H.append(f"<script>{inspector.LIGHTBOX_JS}</script><script>{steps_view.JS}</script>")
     if live:
