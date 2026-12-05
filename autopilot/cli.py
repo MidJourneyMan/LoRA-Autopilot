@@ -20,6 +20,8 @@
 
 import argparse
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -95,9 +97,24 @@ def cmd_start(a):
         run.log("start", "The user chose " + (said or "no fixed values"),
                 (f"User note: {a.note}" if a.note else "") or "Fixed by the user; the agent decides everything else.",
                 source="user")
-    out({"ok": True, "run_id": run.id, **_user_part(run.state()), "run_dir": str(run.dir), "images": len(files),
+    from autopilot import live
+    live.safe_write(run)
+    opened = open_in_browser(run.dir / "live.html")
+    out({"ok": True, "run_id": run.id, **_user_part(run.state()),
+         "live_page": str(run.dir / "live.html"), "live_page_opened": opened, "run_dir": str(run.dir), "images": len(files),
          "contact_sheets": [str(p) for p in sheets], "scan": _scan_summary(scan, False),
          "next": runs.NEXT_HINT["understand"]})
+
+
+def open_in_browser(path: Path) -> bool:
+    """Show a page to the user (Perplexity does not link local files). Never for the guardian."""
+    if os.environ.get("AUTOPILOT_GUARD") or os.environ.get("AUTOPILOT_NO_BROWSER"):
+        return False
+    try:
+        os.startfile(str(path))  # Windows: default browser
+        return True
+    except Exception:
+        return False
 
 
 def _user_part(s: dict) -> dict:
@@ -191,6 +208,12 @@ def cmd_set(a):
         fail("The user chose " + ", ".join(f"{k} = {user[k]!r}" for k in clash)
              + " when starting this run. Keep it; set only what the user left open.", user_choices=user)
     changes = {k: v for k, v in changes.items() if k not in user}
+    if "trigger" in changes:  # the agent's own trigger must be a made-up word, not the LoRA name
+        t = changes["trigger"].lower()
+        name_words = [w.lower() for w in re.split(r"[^A-Za-z0-9]+", changes.get("name") or lora.get("name") or "") if w]
+        if t in name_words or t == "".join(name_words):
+            fail(f"Trigger {t!r} is the LoRA name. Use a made-up word of 5 to 8 letters that is not a real "
+                 "word or name (e.g. 'zqvelt'), so the base model has no meaning for it yet.")
     if not changes and all(lora.values()):
         run.mark_done("understand")
         out({"ok": True, "lora": lora, "note": "Everything was already set by the user.", "next_step": run.next_step()})

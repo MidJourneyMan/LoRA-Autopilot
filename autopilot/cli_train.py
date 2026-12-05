@@ -269,7 +269,9 @@ def cmd_report(a):
         run.log("report", "Wrote the summary", a.summary)
     path = report.build(run)
     run.mark_done("report")
-    _out({"ok": True, "report": str(path), "model_card": str(run.dir / "final" / "MODEL_CARD.md")})
+    from autopilot import live
+    live.safe_write(run)
+    _out({"ok": True, "report": str(path), "report_opened": _cli().open_in_browser(path), "model_card": str(run.dir / "final" / "MODEL_CARD.md")})
 
 
 def register(sub):
