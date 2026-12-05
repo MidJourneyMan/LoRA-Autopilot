@@ -6,7 +6,7 @@ import os
 from datetime import datetime
 from pathlib import Path
 
-from autopilot import evaluate, images, inspector, steps_view, train
+from autopilot import evaluate, images, inspector, steps_view, theme, train
 
 STEP_LABELS = {
     "start": "Start", "understand": "Understand", "curate": "Curate", "caption": "Caption",
@@ -37,7 +37,7 @@ img.full{max-width:100%;border-radius:8px;border:1px solid var(--line)}
 code{background:#20232a;padding:1px 6px;border-radius:4px}
 svg text{fill:var(--mid);font-size:11px}
 details summary{cursor:pointer;color:var(--mid);margin:10px 0}
-""" + inspector.CSS + steps_view.CSS
+""" + inspector.CSS + steps_view.CSS + theme.CSS
 
 
 def _e(x) -> str:
@@ -105,9 +105,9 @@ def build(run) -> Path:
     started = datetime.fromtimestamp(s.get("started_unix", 0)) if s.get("started_unix") else None
     hours = (datetime.now() - started).total_seconds() / 3600 if started else None
 
-    H = [f"<title>{_e(lora.get('name') or 'LoRA')} · LoRA Autopilot report</title>",
+    H = [f"<title>{_e(lora.get('name') or 'LoRA')} · LoRA Autopilot report</title>{theme.favicon()}",
          f"<style>{CSS}</style><main>"]
-    H.append(f"<div class='sub'>LoRA Autopilot · run {_e(run.id)}</div>")
+    H.append(theme.header(f"report · run {_e(run.id)}"))
     H.append(f"<h1>{_e(lora.get('name'))}</h1>")
     s_now = dict(s, steps_done=list(dict.fromkeys([*s.get("steps_done", []), "report"])))
     H.append(steps_view.badges(run, s_now))
@@ -153,9 +153,9 @@ def build(run) -> Path:
                  "leak up means the look appears even without the trigger word.</p>")
         rows = scores["checkpoints"]
         chart = _line_svg([
-            ("likeness", [(int(r["id"][5:]), r.get("likeness_gain", 0)) for r in rows], "#7cc4ff"),
-            ("prompt-following", [(int(r["id"][5:]), r.get("adherence_change", 0)) for r in rows], "#ffb86b"),
-            ("leak", [(int(r["id"][5:]), r.get("leak_gain", 0)) for r in rows], "#ff7b9c"),
+            ("likeness", [(int(r["id"][5:]), r.get("likeness_gain", 0)) for r in rows], theme.CHART["likeness"]),
+            ("prompt-following", [(int(r["id"][5:]), r.get("adherence_change", 0)) for r in rows], theme.CHART["prompts"]),
+            ("leak", [(int(r["id"][5:]), r.get("leak_gain", 0)) for r in rows], theme.CHART["leak"]),
         ], ylabel="change vs base model")
         H.append(f"<div class='card'>{chart}</div><div class='scroll'><table><tr><th>Checkpoint</th><th>Likeness gain</th>"
                  "<th>Prompt-following</th><th>Leak</th><th>Balance score</th></tr>")
@@ -173,7 +173,7 @@ def build(run) -> Path:
         ls = train.losses(adir)
         if ls:
             H.append("<h2>Training</h2>")
-            H.append(f"<div class='card'>{_line_svg([('loss (smoothed)', _smooth(ls), '#7fd88f')], ylabel='loss')}</div>")
+            H.append(f"<div class='card'>{_line_svg([('loss (smoothed)', _smooth(ls), theme.CHART['loss'])], ylabel='loss')}</div>")
 
     # --- settings
     if rec.get("settings"):
@@ -221,8 +221,8 @@ def build(run) -> Path:
 
     if pick:
         H.append(f"<h2>Files</h2><p>LoRA: <code>{_e(_rel(d, pick['file']))}</code><br>Model card: <code>final/MODEL_CARD.md</code></p>")
-    H.append("<p class='sub' style='margin-top:40px'>Made by LoRA Autopilot. Decisions by Perplexity Portable Computer (PPLX 27B, local); "
-             "vision by Qwen 4 (local); training with AI Toolkit; everything ran on this PC.</p></main>")
+    H.append(f"<footer class='brand'>{theme.logo_svg(22)}<span>Made by LoRA Autopilot · decisions by Perplexity Portable Computer "
+             "(PPLX 27B, local) · vision by Qwen 4 (local) · training with AI Toolkit · everything ran on this PC</span></footer></main>")
     H.append(f"<script>{inspector.LIGHTBOX_JS}</script><script>{steps_view.JS}</script>")
 
     out = d / "report.html"

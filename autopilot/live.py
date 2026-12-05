@@ -13,7 +13,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from autopilot import inspector, jobs, report, runs, steps_view, train
+from autopilot import inspector, jobs, report, runs, steps_view, theme, train
 
 CSS = report.CSS + """
 .bar{height:14px;background:#262a31;border-radius:99px;overflow:hidden;margin:10px 0}
@@ -23,7 +23,7 @@ CSS = report.CSS + """
 .steps span{display:inline-block;padding:3px 10px;margin:3px;border-radius:99px;border:1px solid #262a31;font-size:13px;color:#9a9da6}
 .steps span.done{color:#0e0f12;background:#7fd88f;border-color:#7fd88f}
 .steps span.now{color:#0e0f12;background:#7cc4ff;border-color:#7cc4ff}
-""" + steps_view.CSS
+""" + steps_view.CSS + theme.CSS
 
 
 def _gpu() -> str:
@@ -54,9 +54,9 @@ def write(run: runs.Run, job: dict | None = None) -> Path:
                  "if(!b.busy&&!b.hover&&!document.querySelector('#insp:hover'))location.reload()},15000)</script>"
                  if refresh else "")
 
-    H = [f"<title>LIVE · {e(s['lora'].get('name') or run.id)}</title><style>{CSS}</style><main>",
-         f"<div class='sub'>LoRA Autopilot · live progress · updated {datetime.now():%H:%M:%S}"
-         f"{' · refreshes every 15 s' if refresh else ''}</div>",
+    H = [f"<title>LIVE · {e(s['lora'].get('name') or run.id)}</title>{theme.favicon()}<style>{CSS}</style><main>",
+         theme.header(f"<span style='color:var(--acc)'>●</span> live · updated {datetime.now():%H:%M:%S}"
+                      f"{' · refreshes every 15 s' if refresh else ''}"),
          f"<h1>{e(s['lora'].get('name') or 'New LoRA')}</h1>"]
     H.append(steps_view.badges(run, s))
     H.append(steps_view.panels(run, s))
@@ -71,13 +71,13 @@ def write(run: runs.Run, job: dict | None = None) -> Path:
                      "If the agent stays silent for 15 minutes, the guardian finishes the run on its own."
                      f"<div class='sub'>{e(_gpu())}</div></div>")
         else:
-            H.append(f"<h2 style='color:#ff7b9c'>{what} failed at {ended}</h2><div class='card'>The agent will read the error "
+            H.append(f"<h2 style='color:var(--err)'>{what} failed at {ended}</h2><div class='card'>The agent will read the error "
                      "and retry. If the agent stays silent for 15 minutes, the guardian retries on its own.</div>")
         if active["kind"] == "train":
             ls = train.losses(Path(active["dir"]))
             if len(ls) > 5:
                 H.append("<div class='card' style='margin-top:14px'>" +
-                         report._line_svg([("loss (smoothed)", report._smooth(ls), "#7fd88f")], ylabel="loss") + "</div>")
+                         report._line_svg([("loss (smoothed)", report._smooth(ls), theme.CHART["loss"])], ylabel="loss") + "</div>")
     elif active and active["kind"] == "train":
         p = train.progress(Path(active["dir"]))
         step, total = p.get("step", 0), p.get("total_steps", 0) or 1
@@ -95,12 +95,12 @@ def write(run: runs.Run, job: dict | None = None) -> Path:
         ck = p.get("checkpoints", [])
         H.append(f"<div class='sub'>Checkpoints saved: {e(', '.join(c.replace('step_', '') for c in ck) or 'none yet')}</div>")
         if p.get("error_kind"):
-            H.append(f"<p style='color:#ff7b9c'>Problem seen: {e(p['error_kind'])}</p>")
+            H.append(f"<p style='color:var(--err)'>Problem seen: {e(p['error_kind'])}</p>")
         H.append(f"<div class='sub'>{e(_gpu())}</div></div>")
         ls = train.losses(Path(active["dir"]))
         if len(ls) > 5:
             H.append("<div class='card' style='margin-top:14px'>" +
-                     report._line_svg([("loss (smoothed)", report._smooth(ls), "#7fd88f")], ylabel="loss") + "</div>")
+                     report._line_svg([("loss (smoothed)", report._smooth(ls), theme.CHART["loss"])], ylabel="loss") + "</div>")
     elif active and active["kind"] == "render":
         from autopilot import evaluate
         p = evaluate.render_progress(run.dir)
