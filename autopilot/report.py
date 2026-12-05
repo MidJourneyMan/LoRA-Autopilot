@@ -105,6 +105,13 @@ def build(run, live: bool = False) -> Path:
         ("Training images", str(len(images.list_images(run.dataset))), "after curating" if "curate" in s.get("steps_done", []) else "so far"),
         ("Running for" if live else "Start to finish", f"{hours:.1f} h" if hours else dash, "all on this PC"),
     ]))
+    if not live:  # leftover from blocking an old page writer during a run
+        stray = d / "report.html.tmp"
+        if stray.is_dir():
+            try:
+                stray.rmdir()
+            except OSError:
+                pass
     if not live:  # the final report shows the contact sheets of the final dataset
         for old in run.sheets.glob("sheet_*.jpg"):
             old.unlink()
