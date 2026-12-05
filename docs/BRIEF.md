@@ -44,7 +44,7 @@ a reason for every decision. Nothing leaves the PC.
 | Run | Type | Images | Checkpoints tested | Picked | vs. base model |
 |---|---|---|---|---|---|
 | Neon Ronin | style | 57 | 8 | step 1500 | likeness +0.13, prompt-following −0.02 |
-| Akane | character | 10 | 20 | step 1600 | likeness +0.31, prompt-following −0.06 |
+| Akane | character + style | 10 | 20 | step 1600 | likeness +0.31, prompt-following −0.06 |
 
 In the Akane run, Perplexity's turn ended during training; the guardian took over and finished
 testing, the pick and the report on its own.
