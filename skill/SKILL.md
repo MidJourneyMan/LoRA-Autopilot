@@ -41,11 +41,12 @@ Read the scan: image count, sizes, duplicate groups, much softer images. (To con
 ### 2. Understand the set (step: understand)
 Ask the vision model about the whole set:
 
-`look(question="What do all these images have in common? Is this best as a style, character or object LoRA, and why? List any image (by number) that does not fit, is low quality, blurry, has text, a watermark or a frame, or is a near-duplicate of another.")`
+`look(question="What do all these images have in common? Is this best as a style, character, character + style, or object LoRA, and why? Do the images share one art style? List any image (by number) that does not fit, is low quality, blurry, has text, a watermark or a frame, or is a near-duplicate of another.")`
 
 Decide the type:
 - **style**: the subjects vary but the look (medium, palette, lighting, rendering) is shared.
-- **character**: the same person or creature appears in most images.
+- **character**: the same person or creature appears in most images. The LoRA learns only the character; the art style stays free, so it can be drawn in any style. This is the default for a character, even when all images share one style.
+- **hybrid** (character + style): the same character AND one shared art style, and the user wants both (they said so in `type` or `note`, e.g. "keep the style").
 - **object**: the same product, prop or vehicle appears in most images.
 
 Then set it, with the evidence:
@@ -74,9 +75,9 @@ Keep at least 8 images. With fewer than 15, drop only clear problems. When you a
 ### 4. Caption (step: caption)
 `caption()`
 
-This writes a caption for every image using rules for the type (style captions describe content, never the style; character and object captions start with the trigger and skip fixed traits). For extra guidance: `caption(overwrite=true, note="Always mention the hard flash shadow direction.")`
+This writes a caption for every image using rules for the type (style captions describe content, never the style; character, hybrid and object captions start with the trigger and skip fixed traits; character and object captions end with the art style, e.g. "anime illustration, cel shading", so the style stays separate from the trigger; hybrid captions never name the style). For extra guidance: `caption(overwrite=true, note="Always mention the hard flash shadow direction.")`
 
-Then read them all with `captions()`. Fix any caption that names the style (for a style LoRA), describes the character's fixed traits (for a character LoRA), is wrong about the image, or is under 15 words:
+Then read them all with `captions()`. Fix any caption that names the style (for a style or hybrid LoRA), misses the art style at the end (for a character or object LoRA), describes the character's fixed traits (for a character or hybrid LoRA), is wrong about the image, or is under 15 words:
 
 `set_caption(image="4", text="zqvelt, a man in a yellow raincoat stands at a bus stop at night, rain on the pavement, medium shot", why="Original caption called it 'a teal-toned photo', which names the style.")`
 

@@ -7,7 +7,20 @@ from pathlib import Path
 from autopilot import images, vision
 
 PROMPTS = Path(__file__).parent / "prompts"
-TYPES = ("style", "character", "object")
+TYPES = ("style", "character", "hybrid", "object")
+# hybrid = character + style: the LoRA learns the character AND the look of the set
+ALIASES = {"character+style": "hybrid", "character + style": "hybrid", "style+character": "hybrid",
+           "character and style": "hybrid", "characterstyle": "hybrid"}
+
+
+def label(t) -> str:
+    """How a type reads to people: 'hybrid' -> 'character + style'."""
+    return "character + style" if t == "hybrid" else (t or "")
+
+
+def norm_type(t: str) -> str:
+    t = (t or "").strip().lower()
+    return ALIASES.get(t, t)
 
 
 def _banned(lora_type: str) -> list[str]:

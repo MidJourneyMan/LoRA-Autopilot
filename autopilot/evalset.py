@@ -27,6 +27,8 @@ SUBJECTS = {
         ("astro", "{t} as an astronaut on the moon"),
         ("beach", "full body shot of {t} running on a beach"),
         ("castle", "{t} in a medieval castle hall, wearing armor"),
+        # a different style on purpose: a character LoRA should not force the look of its training images
+        ("photo", "a realistic photograph of {t} walking down a city street"),
     ],
     "object": [
         ("kitchen", "{t} on a kitchen counter"),
@@ -37,8 +39,11 @@ SUBJECTS = {
         ("snow", "{t} lying in fresh snow"),
     ],
 }
-LEAK_IDS = {"style": ["fisherman", "lighthouse"], "character": ["snow", "cafe"], "object": ["kitchen", "desk"]}
-GENERIC = {"character": "a person", "object": "an object"}
+# hybrid keeps the look of the set, so no different-style prompt
+SUBJECTS["hybrid"] = [p for p in SUBJECTS["character"] if p[0] != "photo"]
+LEAK_IDS = {"style": ["fisherman", "lighthouse"], "character": ["snow", "cafe"], "hybrid": ["snow", "cafe"],
+            "object": ["kitchen", "desk"]}
+GENERIC = {"character": "a person", "hybrid": "a person", "object": "an object"}
 
 
 def build(lora_type: str, trigger: str, extra: list[dict] | None = None) -> list[dict]:

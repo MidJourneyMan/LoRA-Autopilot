@@ -6,7 +6,7 @@ import os
 from datetime import datetime
 from pathlib import Path
 
-from autopilot import evaluate, images, inspector, steps_view, theme, train
+from autopilot import captions, evaluate, images, inspector, steps_view, theme, train
 
 STEP_LABELS = theme.STEP_LABELS
 
@@ -89,7 +89,7 @@ def build(run, live: bool = False) -> Path:
 
     tagline = (f"<span class='live'>●</span> Live · run {_e(run.id)} · updated {datetime.now():%H:%M:%S} · refreshes every 15 s"
                if live else f"Report · run {_e(run.id)}")
-    sub = " · ".join(x for x in (f"{_e(lora['type'])} LoRA" if lora.get("type") else "type not decided yet",
+    sub = " · ".join(x for x in (f"{_e(captions.label(lora['type']))} LoRA" if lora.get("type") else "type not decided yet",
                                 f"trigger <code>{_e(lora['trigger'])}</code>" if lora.get("trigger") else "",
                                 "trained on Krea 2 Raw · tested on Krea 2 Turbo") if x)
     H = [theme.head(("LIVE · " if live else "") + f"{name} · LoRA Autopilot"), f"<style>{CSS}</style>",
@@ -99,7 +99,7 @@ def build(run, live: bool = False) -> Path:
     H.append(theme.estimates([
         ("Trigger word", f"<code>{_e(lora['trigger'])}</code>" if lora.get("trigger") else dash,
          "your choice" if "trigger" in mine else "start every prompt with it" if lora.get("trigger") else "after Understand"),
-        ("Type", _e(lora.get("type")) if lora.get("type") else dash,
+        ("Type", _e(captions.label(lora.get("type"))) if lora.get("type") else dash,
          "your choice" if "type" in mine else "decided by the agent" if lora.get("type") else "after Understand"),
         ("Picked", f"step {int(pick['checkpoint'][5:])}" if pick else dash, f"strength {pick['strength']}" if pick else "after Decide"),
         ("Training images", str(len(images.list_images(run.dataset))), "after curating" if "curate" in s.get("steps_done", []) else "so far"),
@@ -147,7 +147,7 @@ def _model_card(run, s, rec, pick, scores):
     lines = [
         f"# {lora['name']}",
         "",
-        f"A {lora['type']} LoRA for **Krea 2**, trained on Krea 2 Raw and meant to be used on **Krea 2 Turbo** (8 steps).",
+        f"A {captions.label(lora['type'])} LoRA for **Krea 2**, trained on Krea 2 Raw and meant to be used on **Krea 2 Turbo** (8 steps).",
         "",
         f"- **Trigger word:** `{lora['trigger']}`",
         f"- **Recommended strength:** {pick['strength']}",

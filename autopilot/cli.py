@@ -78,7 +78,7 @@ def cmd_start(a):
         fail(f"No images found in {src}")
     user = {k: v.strip() for k, v in (("type", a.type), ("trigger", a.trigger), ("name", a.name)) if v and v.strip()}
     if "type" in user:
-        user["type"] = user["type"].lower()
+        user["type"] = captions.norm_type(user["type"])
         if user["type"] not in captions.TYPES:
             fail(f"type must be one of {captions.TYPES}")
     if "trigger" in user:
@@ -253,6 +253,7 @@ def cmd_set(a):
     lora = dict(s["lora"])
     changes = {}
     if a.type:
+        a.type = captions.norm_type(a.type)
         if a.type not in captions.TYPES:
             fail(f"--type must be one of {captions.TYPES}")
         changes["type"] = a.type

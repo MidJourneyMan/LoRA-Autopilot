@@ -55,7 +55,7 @@ def _opt(flag: str, value) -> list[str]:
 def start(folder: str, trigger: str = "", name: str = "", type: str = "", note: str = "") -> str:
     """Start a new run from a folder of images. Makes a working copy (the original folder is never
     changed), scans it and builds contact sheets. Returns the run id and a scan summary.
-    Pass only what the USER asked for: `trigger`, `name`, `type` (style | character | object) and
+    Pass only what the USER asked for: `trigger`, `name`, `type` (style | character | hybrid | object; hybrid = character + style) and
     `note` (their wishes in their own words). Whatever the user fixes is kept; you decide the rest."""
     return _run("start", folder, *_opt("--trigger", trigger), *_opt("--name", name), *_opt("--type", type),
                 *_opt("--note", note))
@@ -94,7 +94,7 @@ def look(question: str, images: list[str] | None = None, all_images: bool = Fals
 
 @server.tool()
 def set_lora(why: str, type: str = "", trigger: str = "", name: str = "") -> str:
-    """Set the LoRA type (style, character or object), a made-up trigger word and a name, with the
+    """Set the LoRA type (style, character, hybrid = character + style, or object), a made-up trigger word and a name, with the
     reason (it goes in the report)."""
     return _run("set", *_opt("--type", type), *_opt("--trigger", trigger), *_opt("--name", name),
                 "--why", why)

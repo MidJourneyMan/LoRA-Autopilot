@@ -18,7 +18,7 @@ import sys
 import time
 from pathlib import Path
 
-from autopilot import config, jobs, live, runs, train
+from autopilot import captions, config, jobs, live, runs, train
 
 GRACE = 15 * 60        # agent silent this long -> take over
 POLL = 30
@@ -206,7 +206,7 @@ class Guardian:
         s = self.run.state()
         lora, pk = s["lora"], s.get("pick") or {}
         summary = s.get("summary") or (
-            f"{lora.get('name')} is a {lora.get('type')} LoRA for Krea 2, trained on "
+            f"{lora.get('name')} is a {captions.label(lora.get('type'))} LoRA for Krea 2, trained on "
             f"{len(list(self.run.dataset.glob('*.txt')))} images. "
             + (f"The guardian picked {pk['checkpoint'].replace('step_', 'step ')} because it had the best balance "
                f"of likeness and prompt-following in the tests. " if pk else "")

@@ -74,7 +74,7 @@ def main():
     ds_sig, ds_dino = img_emb(ds)
     cen_sig = torch.nn.functional.normalize(ds_sig.mean(0), dim=-1)
     cen_dino = torch.nn.functional.normalize(ds_dino.mean(0), dim=-1)
-    use_dino = job["lora_type"] in ("character", "object")
+    use_dino = job["lora_type"] in ("character", "hybrid", "object")
 
     prompts = job["prompts"]
     trig = [p for p in prompts if p["kind"] == "trigger"]
