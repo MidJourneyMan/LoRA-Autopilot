@@ -93,7 +93,7 @@ def build(run, live: bool = False) -> Path:
                                 f"trigger <code>{_e(lora['trigger'])}</code>" if lora.get("trigger") else "",
                                 "trained on Krea 2 Raw · tested on Krea 2 Turbo") if x)
     H = [theme.head(("LIVE · " if live else "") + f"{name} · LoRA Autopilot"), f"<style>{CSS}</style>",
-         theme.header(tagline), "<main>", theme.title(name, sub), steps_view.badges(run, s_now)]
+         theme.header(tagline, theme.title(name, sub) + steps_view.badges(run, s_now)), "<main>"]
 
     dash = "<span style='color:var(--mid)'>–</span>"
     H.append(theme.estimates([

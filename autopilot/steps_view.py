@@ -24,7 +24,7 @@ function show(k){
   document.querySelectorAll('.tab-view').forEach(v=>v.hidden=v.dataset.tab!==k);
   btns.forEach(b=>b.classList.toggle('sel',b.dataset.tab===k));put(k);
 }
-btns.forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));
+btns.forEach(b=>b.addEventListener('click',()=>{show(b.dataset.tab);scrollTo({top:0})}));
 show(get()||'overview');
 })();
 """

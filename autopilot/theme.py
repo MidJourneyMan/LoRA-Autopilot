@@ -44,11 +44,17 @@ def head(title: str) -> str:
             f"<title>{_e(title)}</title>{favicon()}")
 
 
-def header(tagline: str) -> str:
-    """Masthead: gradient wordmark, ink link right, mono tagline below. Shrinks on scroll."""
+def header(tagline: str, below: str = "") -> str:
+    """Masthead: gradient wordmark, ink link right, mono tagline below. Shrinks on scroll.
+    `below` = a row that stays pinned with the header (the run's name and its tabs)."""
     return ("<header><div class='header-content'><div class='logo'>LoRA Autopilot</div>"
             f"<nav class='home-links'><a href='{HOME}'>julienai.art</a></nav>"
-            f"<div class='tagline'>{tagline}</div></div></header>")
+            f"<div class='tagline'>{tagline}</div></div>"
+            + (f"<div class='header-row'>{below}</div>" if below else "") + "</header>"
+            "<button class='totop' type='button' title='Back to top' hidden>↑ Top</button>"
+            "<script>(()=>{const b=document.querySelector('.totop');"
+            "addEventListener('scroll',()=>{b.hidden=scrollY<500},{passive:true});"
+            "b.addEventListener('click',()=>scrollTo({top:0,behavior:'smooth'}))})()</script>")
 
 
 def footer() -> str:
@@ -144,6 +150,15 @@ header{background:var(--paper);border-bottom:1px solid var(--hairline)}
 @keyframes tagline-shrink{to{opacity:0;height:0;overflow:hidden}}
 
 main{max-width:1280px;margin:0 auto;padding:24px 20px 48px}
+header{position:sticky;top:0;z-index:100}
+.header-row{max-width:1280px;margin:0 auto;padding:0 20px 12px}
+.header-row .run-title h1{font-size:1.3rem;margin:0}
+.header-row .run-title .results-summary{margin-bottom:.6rem}
+.header-row .steps{margin:0}
+.totop{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:90;
+  background:var(--field);border:1px solid var(--hairline);color:var(--mid);font-family:var(--mono);font-size:11px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.08em;padding:.5rem .8rem;cursor:pointer;transition:border-color var(--transition-fast),color var(--transition-fast)}
+.totop:hover{border-color:var(--accent);color:var(--accent)}
 .run-title h1{font-size:1.6rem;font-weight:800;margin:0 0 .2rem;color:var(--ink);line-height:1.2}
 .results-summary{font-family:var(--mono);font-size:12px;color:var(--mid);margin-bottom:1rem}
 .results-legend,.sub{font-size:.8rem;color:var(--mid)}
