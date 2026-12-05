@@ -11,7 +11,25 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
+from pathlib import Path
+
+
+def refresh_live_page(job_dir):
+    """Rewrite the run's live.html, so the page moves even when no agent is watching."""
+    try:
+        d = Path(job_dir).resolve()
+        run_dir = next(p for p in d.parents if (p / "state.json").exists())
+        from autopilot import live, runs
+        live.write(runs.Run(run_dir.name))
+    except Exception:
+        pass
+
+
+def live_page_loop(job_dir, stop):
+    while not stop.wait(15):
+        refresh_live_page(job_dir)
 
 
 def write_status(job_dir, **fields):
@@ -35,9 +53,13 @@ def main():
             write_status(job_dir, status="failed", exit_code=-1, started=started, ended=time.time())
             return
         write_status(job_dir, status="running", pid=os.getpid(), child_pid=proc.pid, started=started)
+        stop = threading.Event()
+        threading.Thread(target=live_page_loop, args=(job_dir, stop), daemon=True).start()
         code = proc.wait()
+        stop.set()
     write_status(job_dir, status="done" if code == 0 else "failed", exit_code=code,
                  started=started, ended=time.time())
+    refresh_live_page(job_dir)
 
 
 if __name__ == "__main__":

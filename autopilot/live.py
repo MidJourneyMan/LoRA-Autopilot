@@ -10,7 +10,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from autopilot import report, runs, train
+from autopilot import jobs, report, runs, train
 
 CSS = report.CSS + """
 .bar{height:14px;background:#262a31;border-radius:99px;overflow:hidden;margin:10px 0}
@@ -39,7 +39,7 @@ def write(run: runs.Run, job: dict | None = None) -> Path:
     done = s.get("steps_done", [])
     nxt = run.next_step()
     active = s.get("active_job")
-    refresh = "<meta http-equiv='refresh' content='15'>" if active or (nxt and nxt != "report") else ""
+    refresh = "<meta http-equiv='refresh' content='15'>" if nxt else ""
 
     H = [f"<title>LIVE · {e(s['lora'].get('name') or run.id)}</title>{refresh}<style>{CSS}</style><main>",
          f"<div class='sub'>LoRA Autopilot · live progress · updated {datetime.now():%H:%M:%S}"
@@ -50,7 +50,23 @@ def write(run: runs.Run, job: dict | None = None) -> Path:
         for st in runs.STEPS) + "</div>")
 
     # current job
-    if active and active["kind"] == "train":
+    js = jobs.status(Path(active["dir"])) if active else {}
+    if active and js.get("status") in ("done", "failed"):
+        ended = datetime.fromtimestamp(js.get("ended", time.time())).strftime("%H:%M")
+        what = "Training" if active["kind"] == "train" else "Test renders"
+        if js["status"] == "done":
+            H.append(f"<h2>{what} finished at {ended}</h2><div class='card'>Waiting for the agent to take the next step. "
+                     f"If Perplexity has stopped, tell it: <b>continue the {e(s['lora'].get('name') or 'LoRA')} run</b>."
+                     f"<div class='sub'>{e(_gpu())}</div></div>")
+        else:
+            H.append(f"<h2 style='color:#ff7b9c'>{what} failed at {ended}</h2><div class='card'>The agent will read the error "
+                     f"and retry. If Perplexity has stopped, tell it: <b>continue the {e(s['lora'].get('name') or 'LoRA')} run</b>.</div>")
+        if active["kind"] == "train":
+            ls = train.losses(Path(active["dir"]))
+            if len(ls) > 5:
+                H.append("<div class='card' style='margin-top:14px'>" +
+                         report._line_svg([("loss (smoothed)", report._smooth(ls), "#7fd88f")], ylabel="loss") + "</div>")
+    elif active and active["kind"] == "train":
         p = train.progress(Path(active["dir"]))
         step, total = p.get("step", 0), p.get("total_steps", 0) or 1
         pct = 100 * step / total
