@@ -1,0 +1,22 @@
+# Phrases removed from STYLE captions (one per line, case-insensitive).
+# The vision model sometimes names the style anyway; these must not leak into captions.
+anime-style
+anime style
+in anime style
+an anime illustration of
+an illustration of
+illustration of
+a digital painting of
+a painting of
+a drawing of
+a photo of
+a photograph of
+an image of
+this image shows
+the image shows
+cel-shaded
+cel shaded
+cel shading
+hand-drawn
+film grain
+retro anime

@@ -1,0 +1,350 @@
+"""Command line for the agent. Every command prints exactly one JSON object.
+
+    autopilot start <folder> [--note "..."]
+    autopilot status
+    autopilot scan [--details]
+    autopilot contact-sheet
+    autopilot look "<question>" [--images a.png b.png | --all]
+    autopilot set --type style --trigger zqxstyle --name "Teal Flash" --why "..."
+    autopilot curate drop <image> --why "..."
+    autopilot curate crop <image> --box l,t,r,b --why "..."
+    autopilot curate restore <image>
+    autopilot caption [--note "..."] [--overwrite]
+    autopilot captions
+    autopilot set-caption <image> "<text>" [--why "..."]
+    autopilot log <step> "<decision>" --why "..."
+    autopilot done <step> [--why "..."]
+    autopilot vision start|stop|status
+    autopilot gpu
+"""
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from autopilot import captions, images, runs, vision
+
+
+def out(obj: dict, code: int = 0):
+    sys.stdout.write(json.dumps(obj, ensure_ascii=False, indent=1) + "\n")
+    sys.stdout.flush()
+    sys.exit(code)
+
+
+def fail(msg: str, **extra):
+    out({"ok": False, "error": msg, **extra}, 1)
+
+
+def _resolve_image(run: runs.Run, ref: str) -> Path:
+    """Accept a file name, or the number shown on the contact sheet."""
+    files = images.list_images(run.dataset)
+    if ref.isdigit():
+        n = int(ref)
+        if 1 <= n <= len(files):
+            return files[n - 1]
+        fail(f"No image number {n}; the dataset has {len(files)} images.")
+    p = run.dataset / Path(ref).name
+    if p.exists():
+        return p
+    fail(f"No image named {ref!r} in the working dataset.")
+
+
+def _sheets(run: runs.Run) -> list[Path]:
+    for old in run.sheets.glob("sheet_*.jpg"):
+        old.unlink()
+    return images.contact_sheets(images.list_images(run.dataset), run.sheets)
+
+
+def _scan_summary(scan: dict, details: bool) -> dict:
+    s = {k: v for k, v in scan.items() if k != "images"}
+    if details:
+        s["images"] = scan["images"]
+    return s
+
+
+# ---------------------------------------------------------------- commands
+
+def cmd_start(a):
+    src = Path(a.folder).expanduser().resolve()
+    if not src.is_dir():
+        fail(f"Folder not found: {src}")
+    files = images.list_images(src)
+    if not files:
+        fail(f"No images found in {src}")
+    run = runs.create(src, note=a.note or "")
+    for p in files:
+        shutil.copy2(p, run.dataset / p.name)  # originals are never touched
+    scan = images.scan(run.dataset)
+    sheets = _sheets(run)
+    run.update(scan=_scan_summary(scan, False))
+    run.log("start", f"Started run on {len(files)} images from {src}",
+            "Working copy made; the original folder is read-only for the rest of the run.", source="tool")
+    out({"ok": True, "run_id": run.id, "run_dir": str(run.dir), "images": len(files),
+         "contact_sheets": [str(p) for p in sheets], "scan": _scan_summary(scan, False),
+         "next": runs.NEXT_HINT["understand"]})
+
+
+def cmd_status(a):
+    run = runs.get(a.run)
+    s = run.state()
+    nxt = run.next_step()
+    out({"ok": True, "run_id": run.id, "run_dir": str(run.dir), "source": s["source"],
+         "lora": s["lora"], "steps_done": s["steps_done"], "next_step": nxt,
+         "next_hint": runs.NEXT_HINT.get(nxt, "Run complete."),
+         "images_in_dataset": len(images.list_images(run.dataset)),
+         "vision": vision.status(), "log_entries": len(run.read_log())})
+
+
+def cmd_scan(a):
+    run = runs.get(a.run)
+    scan = images.scan(run.dataset)
+    run.update(scan=_scan_summary(scan, False))
+    out({"ok": True, **_scan_summary(scan, a.details)})
+
+
+def cmd_contact_sheet(a):
+    run = runs.get(a.run)
+    sheets = _sheets(run)
+    out({"ok": True, "contact_sheets": [str(p) for p in sheets],
+         "images": len(images.list_images(run.dataset))})
+
+
+def cmd_look(a):
+    run = runs.get(a.run)
+    if a.images:
+        paths = [_resolve_image(run, r) for r in a.images][:16]
+        answer = vision.ask(paths, a.question, max_tokens=a.max_tokens, max_side=768)
+        shown = [p.name for p in paths]
+    elif a.all:
+        paths = images.list_images(run.dataset)[:40]
+        answer = vision.ask(paths, a.question, max_tokens=a.max_tokens, max_side=448)
+        shown = [p.name for p in paths]
+    else:
+        paths = _sheets(run)
+        q = ("These are contact sheets of a LoRA training set; each thumbnail is labelled "
+             "with its number and file name.\n" + a.question)
+        answer = vision.ask(paths, q, max_tokens=a.max_tokens, max_side=1600)
+        shown = [p.name for p in paths]
+    out({"ok": True, "looked_at": shown, "answer": answer})
+
+
+def cmd_set(a):
+    run = runs.get(a.run)
+    s = run.state()
+    lora = dict(s["lora"])
+    changes = {}
+    if a.type:
+        if a.type not in captions.TYPES:
+            fail(f"--type must be one of {captions.TYPES}")
+        changes["type"] = a.type
+    if a.trigger:
+        changes["trigger"] = a.trigger.strip()
+    if a.name:
+        changes["name"] = a.name.strip()
+    if not changes:
+        fail("Nothing to set. Use --type, --trigger and/or --name.")
+    lora.update(changes)
+    run.update(lora=lora)
+    run.log("understand", "Set " + ", ".join(f"{k} = {v}" for k, v in changes.items()), a.why or "")
+    if all(lora.values()):
+        run.mark_done("understand")
+    out({"ok": True, "lora": lora, "next_step": run.next_step()})
+
+
+def cmd_curate(a):
+    run = runs.get(a.run)
+    if a.action == "restore":
+        name = Path(a.image).name
+        src = run.removed / name
+        if not src.exists():
+            fail(f"{name} is not in removed/.")
+        shutil.move(src, run.dataset / name)
+        run.log("curate", f"Restored {name}", a.why or "", source="agent")
+        out({"ok": True, "restored": name, "images_in_dataset": len(images.list_images(run.dataset))})
+
+    p = _resolve_image(run, a.image)
+    if a.action == "drop":
+        if not a.why:
+            fail("Say why: --why \"...\" (it goes in the report).")
+        shutil.move(p, run.removed / p.name)
+        txt = p.with_suffix(".txt")
+        if txt.exists():
+            shutil.move(txt, run.removed / txt.name)
+        run.log("curate", f"Dropped {p.name}", a.why, image=p.name)
+        out({"ok": True, "dropped": p.name, "images_in_dataset": len(images.list_images(run.dataset))})
+
+    if a.action == "crop":
+        if not a.box or not a.why:
+            fail("crop needs --box l,t,r,b (pixels or 0-1 fractions) and --why.")
+        try:
+            box = tuple(float(v) for v in a.box.split(","))
+            assert len(box) == 4
+        except Exception:
+            fail("--box must be four numbers: left,top,right,bottom")
+        backup = run.removed / f"precrop_{p.name}"
+        if not backup.exists():
+            shutil.copy2(p, backup)
+        try:
+            size = images.crop(p, box)
+        except ValueError as e:
+            fail(str(e))
+        run.log("curate", f"Cropped {p.name} to {size[0]}x{size[1]}", a.why, image=p.name, box=a.box)
+        out({"ok": True, "cropped": p.name, "new_size": list(size)})
+
+
+def cmd_caption(a):
+    run = runs.get(a.run)
+    lora = run.state()["lora"]
+    if not lora.get("type") or not lora.get("trigger"):
+        fail("Set the LoRA type and trigger word first: autopilot set --type ... --trigger ...")
+    if "curate" not in run.state()["steps_done"]:
+        run.mark_done("curate")
+    res = captions.caption_folder(run.dataset, lora["type"], lora["trigger"], note=a.note or "",
+                                  overwrite=a.overwrite)
+    run.log("caption", f"Captioned {res['captioned']} images with {vision.status()['model']}",
+            f"Rules: {lora['type']} captions" + (f"; note: {a.note}" if a.note else ""), source="tool")
+    out({"ok": not res["failed"], **res,
+         "next": "Read the captions (autopilot captions), fix weak ones (set-caption), then: autopilot done caption"})
+
+
+def cmd_captions(a):
+    run = runs.get(a.run)
+    items = captions.read_all(run.dataset)
+    missing = [i["file"] for i in items if not i["caption"]]
+    out({"ok": True, "count": len(items), "missing": missing, "captions": items})
+
+
+def cmd_set_caption(a):
+    run = runs.get(a.run)
+    p = _resolve_image(run, a.image)
+    txt = p.with_suffix(".txt")
+    old = txt.read_text(encoding="utf-8") if txt.exists() else None
+    txt.write_text(a.text.strip(), encoding="utf-8")
+    run.log("caption", f"Rewrote caption for {p.name}", a.why or "", image=p.name, before=old, after=a.text.strip())
+    out({"ok": True, "file": p.name, "caption": a.text.strip()})
+
+
+def cmd_log(a):
+    run = runs.get(a.run)
+    entry = run.log(a.step, a.decision, a.why or "")
+    out({"ok": True, "logged": entry})
+
+
+def cmd_done(a):
+    run = runs.get(a.run)
+    if a.step not in runs.STEPS:
+        fail(f"step must be one of {runs.STEPS}")
+    run.mark_done(a.step)
+    if a.why:
+        run.log(a.step, f"Finished {a.step}", a.why)
+    nxt = run.next_step()
+    out({"ok": True, "steps_done": run.state()["steps_done"], "next_step": nxt,
+         "next_hint": runs.NEXT_HINT.get(nxt, "Run complete.")})
+
+
+def cmd_vision(a):
+    if a.action == "start":
+        out({"ok": True, **vision.start()})
+    if a.action == "stop":
+        out({"ok": True, **vision.stop()})
+    out({"ok": True, **vision.status()})
+
+
+def gpu_info() -> dict:
+    q = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.used,memory.total,utilization.gpu",
+                        "--format=csv,noheader,nounits"], capture_output=True, text=True)
+    if q.returncode != 0:
+        return {"error": "nvidia-smi not available"}
+    name, used, total, util = [x.strip() for x in q.stdout.strip().splitlines()[0].split(",")]
+    used, total = int(used), int(total)
+    return {"gpu": name, "used_gb": round(used / 1024, 1), "total_gb": round(total / 1024, 1),
+            "free_gb": round((total - used) / 1024, 1), "utilization_pct": int(util)}
+
+
+def cmd_gpu(a):
+    out({"ok": True, **gpu_info(), "vision_model_loaded": vision.status()["running"]})
+
+
+def cmd_skill(a):
+    """Build the Perplexity skill (.zip) with this machine's path to the tool filled in."""
+    import zipfile
+    from autopilot import config
+    exe = Path(sys.executable).parent / ("autopilot.exe" if sys.platform == "win32" else "autopilot")
+    text = (config.ROOT / "skill" / "SKILL.md").read_text(encoding="utf-8").replace("{AUTOPILOT_EXE}", str(exe))
+    dist = config.ROOT / "dist"
+    dist.mkdir(exist_ok=True)
+    zpath = dist / "lora-autopilot-skill.zip"
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("lora-autopilot/SKILL.md", text)
+    (dist / "SKILL.md").write_text(text, encoding="utf-8")
+    out({"ok": True, "skill_zip": str(zpath), "skill_md": str(dist / "SKILL.md"), "tool_path": str(exe),
+         "next": "In Perplexity: Plugins > Add custom > Upload plugin or skill, choose this zip."})
+
+
+# ---------------------------------------------------------------- parser
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="autopilot", description="LoRA Autopilot tools for the agent.")
+    ap.add_argument("--run", help="Run id (default: the current run)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("start", help="Start a run from an image folder")
+    p.add_argument("folder"); p.add_argument("--note")
+    p.set_defaults(fn=cmd_start)
+
+    sub.add_parser("status", help="Where the run is and what's next").set_defaults(fn=cmd_status)
+
+    p = sub.add_parser("scan", help="Size, shape, sharpness, duplicates")
+    p.add_argument("--details", action="store_true"); p.set_defaults(fn=cmd_scan)
+
+    sub.add_parser("contact-sheet", help="Grid images of the whole dataset").set_defaults(fn=cmd_contact_sheet)
+
+    p = sub.add_parser("look", help="Ask the vision model about the images")
+    p.add_argument("question"); p.add_argument("--images", nargs="+"); p.add_argument("--all", action="store_true")
+    p.add_argument("--max-tokens", type=int, default=600); p.set_defaults(fn=cmd_look)
+
+    p = sub.add_parser("set", help="Set LoRA type, trigger word, name")
+    p.add_argument("--type"); p.add_argument("--trigger"); p.add_argument("--name"); p.add_argument("--why")
+    p.set_defaults(fn=cmd_set)
+
+    p = sub.add_parser("curate", help="Drop, crop or restore an image in the working copy")
+    p.add_argument("action", choices=["drop", "crop", "restore"]); p.add_argument("image")
+    p.add_argument("--box"); p.add_argument("--why"); p.set_defaults(fn=cmd_curate)
+
+    p = sub.add_parser("caption", help="Caption every image with the vision model")
+    p.add_argument("--note"); p.add_argument("--overwrite", action="store_true"); p.set_defaults(fn=cmd_caption)
+
+    sub.add_parser("captions", help="Show all captions").set_defaults(fn=cmd_captions)
+
+    p = sub.add_parser("set-caption", help="Rewrite one caption")
+    p.add_argument("image"); p.add_argument("text"); p.add_argument("--why"); p.set_defaults(fn=cmd_set_caption)
+
+    p = sub.add_parser("log", help="Write a decision to the run log")
+    p.add_argument("step"); p.add_argument("decision"); p.add_argument("--why"); p.set_defaults(fn=cmd_log)
+
+    p = sub.add_parser("done", help="Mark a workflow step finished")
+    p.add_argument("step"); p.add_argument("--why"); p.set_defaults(fn=cmd_done)
+
+    p = sub.add_parser("vision", help="Start/stop the local vision model")
+    p.add_argument("action", choices=["start", "stop", "status"]); p.set_defaults(fn=cmd_vision)
+
+    sub.add_parser("gpu", help="VRAM used and free").set_defaults(fn=cmd_gpu)
+    sub.add_parser("skill", help="Build the Perplexity skill zip for this machine").set_defaults(fn=cmd_skill)
+    return ap
+
+
+def main(argv=None):
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    a = build_parser().parse_args(argv)
+    try:
+        a.fn(a)
+    except SystemExit:
+        raise
+    except (runs.RunError, vision.VisionError, ValueError) as e:
+        fail(str(e))
+    except Exception as e:  # never dump a traceback on the agent
+        fail(f"{type(e).__name__}: {e}")

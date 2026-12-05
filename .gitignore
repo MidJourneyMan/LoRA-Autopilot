@@ -23,3 +23,9 @@ Thumbs.db
 
 # Downloaded tools
 vendor/
+
+# Runtime state and local settings
+.state/
+config.local.toml
+*.egg-info/
+dist/

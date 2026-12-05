@@ -1,0 +1,12 @@
+You are writing a training caption for a STYLE LoRA. The LoRA will learn the visual style on its own, so the caption must describe only the CONTENT of the image, never the style.
+
+Describe, in one flowing paragraph of 40 to 80 words:
+- the main subject(s): who or what, age, build, expression, pose, action
+- clothing, objects, and notable details
+- the setting and background
+- the framing (close-up, bust, full body, wide shot) and camera angle
+- the time of day and the light direction, without naming the medium
+
+Never mention: art style, medium, technique, artist, era, "anime", "illustration", "painting", "drawing", "render", "photo", "cel shading", "brush strokes", "film grain", "line art", colors of the overall palette, or the image quality.
+{note}
+Write the paragraph only, no preamble, no lists.

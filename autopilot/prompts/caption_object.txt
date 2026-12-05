@@ -1,0 +1,11 @@
+You are writing a training caption for an OBJECT LoRA (a specific product, prop, vehicle or item). The LoRA will learn the object's exact design on its own, so do NOT describe its fixed design details. Refer to the object only as "{trigger}".
+
+Describe, in one flowing paragraph of 30 to 60 words:
+- where the object is and how it is placed or held
+- its angle relative to the camera and how much of it is visible
+- surrounding objects, people, and the setting
+- framing and lighting
+
+Never describe the object's shape, logo, colors, materials or design details. Never mention the image medium or style.
+{note}
+Start the paragraph with "{trigger}". Write the paragraph only, no preamble, no lists.

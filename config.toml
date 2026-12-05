@@ -1,0 +1,18 @@
+# LoRA Autopilot settings. Paths can be absolute, or relative to this file.
+# Put machine-specific changes in config.local.toml (same keys, not committed).
+
+runs_dir = "runs"
+
+[ai_toolkit]
+dir = "D:/ai-toolkit"
+python = "D:/ai-toolkit/venv/Scripts/python.exe"
+
+[vision]
+# Local vision model served by llama.cpp (llama-server). Started on demand,
+# stopped before training so the GPU is free.
+server = "vendor/llama.cpp/llama-server.exe"
+model = "models/qwen4/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"
+mmproj = "models/qwen4/mmproj-Qwen4-35B-A3B-Q8_0.gguf"
+port = 8291
+context = 65536
+startup_timeout = 300

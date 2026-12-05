@@ -1,0 +1,12 @@
+You are writing a training caption for a CHARACTER LoRA. The LoRA will learn this character's fixed identity (face, body, hair, permanent marks) on its own, so do NOT describe those fixed traits. Refer to the character only as "{trigger}".
+
+Describe, in one flowing paragraph of 30 to 70 words, only what changes from image to image:
+- pose, action, expression, and gaze direction
+- clothing and accessories
+- the setting and background
+- framing (close-up, bust, full body) and camera angle
+- lighting
+
+Never describe: the character's face shape, eye color, hair color or hairstyle, skin tone, body type, age, or ethnicity. Never mention the image medium or style.
+{note}
+Start the paragraph with "{trigger}". Write the paragraph only, no preamble, no lists.
