@@ -45,7 +45,7 @@ header.brand .tag,header.brand .right,.sub:first-child{font-family:var(--mono);f
 header.brand .tag{margin-top:5px}
 h1{font-weight:900;text-transform:uppercase;letter-spacing:-.035em;line-height:.9;font-size:clamp(30px,5vw,52px);margin:6px 0 10px;
   background:linear-gradient(100deg,#f526c9 0%,#e0338c 55%,#af1954 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
-h2{font-family:var(--mono);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.14em;color:var(--acc);
+h2{font-family:var(--mono);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.14em;color:var(--ink);
   border-bottom:1px solid var(--line);padding-bottom:8px;margin:44px 0 14px}
 h3,h4{font-family:var(--mono);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.14em;color:var(--mid)}
 a{color:var(--acc)}
@@ -57,14 +57,15 @@ code{background:#1e161b;border-radius:0;font-family:var(--mono)}
 th{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.1em}
 th,td{border-bottom-color:var(--line)}tr.pick td{background:#2a0f22}
 img,.cmp img,.gal img,.film img,.mx img,img.full,.removed img,.pane{border-radius:0!important}
-.tag{color:var(--acc);font-family:var(--mono)}
-.log{border-left-color:var(--acc)}
+.tag{color:var(--mid);font-family:var(--mono)}
+.log{border-left-color:var(--line)}
 .bar{border-radius:0!important;background:var(--line)!important}.bar>div{background:linear-gradient(90deg,var(--acc-deep),var(--acc))!important}
 .big{font-weight:900;letter-spacing:-.03em;color:var(--ink)}
 /* step buttons: like the site's filter buttons */
 .steps button{border-radius:0;font-family:var(--mono);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
   padding:6px 11px;background:var(--panel);border:1px solid var(--line);color:var(--mid)}
-.steps button.done{background:var(--panel);border-color:var(--acc);color:var(--ink)}
+.steps button.done{background:var(--panel);border-color:var(--line);color:var(--ink)}
+.steps button.done:hover{border-color:var(--mid)}
 .steps button.done::before{content:"✓ ";color:var(--acc)}
 .steps button.now{background:var(--acc);border-color:var(--acc);color:#0a0208}
 .steps button.sel{outline:2px solid var(--ink);outline-offset:2px}
@@ -72,14 +73,14 @@ img,.cmp img,.gal img,.film img,.mx img,img.full,.removed img,.pane{border-radiu
 .steps span.hint{font-family:var(--mono);text-transform:uppercase;letter-spacing:.1em;font-size:10px}
 /* inspector */
 .insp .chip{border-radius:0;font-family:var(--mono);font-size:11px;letter-spacing:.04em;background:var(--panel);border-color:var(--line)}
-.insp .chip:hover{border-color:var(--acc)}
-.insp .chip.on{background:var(--acc);border-color:var(--acc);color:#0a0208}
+.insp .chip:hover{border-color:var(--mid)}
+.insp .chip.on{background:transparent;border-color:var(--acc);color:var(--ink)}
 .insp .lab{font-family:var(--mono);text-transform:uppercase;letter-spacing:.12em;font-size:10px}
 .insp .fact b{font-weight:900}
-.insp .film div.on img,.mx img.on{border-color:var(--acc)!important}
+.insp .film div.on img,.mx img.on{border-color:var(--ink)!important}
 .insp .film .star,.mx td.pk img{color:var(--acc);outline-color:var(--acc)}
 .insp .pane .lbl,.insp .pane .zr{border-radius:0;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em}
-.insp input[type=range]{accent-color:var(--acc)}
+.insp input[type=range]{accent-color:var(--mid)}
 kbd{border-radius:0;font-family:var(--mono)}
 #lb .cap{font-family:var(--mono);font-size:12px}
 footer.brand{margin-top:50px;padding-top:14px;border-top:1px solid var(--line);font-family:var(--mono);font-size:11px;
