@@ -30,12 +30,23 @@ def _url(path: str) -> str:
     return f"http://127.0.0.1:{_cfg()['port']}{path}"
 
 
-def _healthy() -> bool:
+def _probe() -> str:
+    """'ok' = ready, 'loading' = a server answers but is still loading, 'down' = nothing there.
+
+    The port is the source of truth: it is ours (config vision.port). Process
+    lookups can be blocked inside the agent's sandbox, so they are not relied on.
+    """
     try:
-        with urllib.request.urlopen(_url("/health"), timeout=2) as r:
-            return r.status == 200
+        with urllib.request.urlopen(_url("/health"), timeout=10) as r:
+            return "ok" if r.status == 200 else "loading"
+    except urllib.error.HTTPError:
+        return "loading"  # e.g. 503 while the model loads
     except Exception:
-        return False
+        return "down"
+
+
+def _healthy() -> bool:
+    return _probe() == "ok"
 
 
 def _pid_info() -> dict | None:
@@ -56,8 +67,8 @@ def _pid_alive(pid: int) -> bool:
 
 def status() -> dict:
     info = _pid_info()
-    alive = bool(info and _pid_alive(info["pid"]))
-    return {"running": alive and _healthy(), "pid": info["pid"] if alive else None,
+    state = _probe()
+    return {"running": state == "ok", "state": state, "pid": info["pid"] if info else None,
             "port": _cfg()["port"], "model": Path(_cfg()["model"]).name}
 
 
@@ -70,12 +81,16 @@ def _free_vram_gb() -> float | None:
     return (total - used) / 1024
 
 
-def _wait_healthy(pid: int, timeout: float) -> bool:
-    t0 = time.time()
+def _wait_ready(timeout: float, max_down: float = 30) -> bool:
+    """Wait until the server on our port is ready. False if nothing answers for max_down s."""
+    t0 = last_up = time.time()
     while time.time() - t0 < timeout:
-        if _healthy():
+        state = _probe()
+        if state == "ok":
             return True
-        if not _pid_alive(pid):
+        if state == "loading":
+            last_up = time.time()
+        elif time.time() - last_up > max_down:
             return False
         time.sleep(1)
     return False
@@ -92,12 +107,14 @@ def start() -> dict:
     cfg = _cfg()
     timeout = cfg.get("startup_timeout", 300)
 
-    # already running, or another command is starting it right now: wait for that one
-    info = _pid_info()
-    if info and _pid_alive(info["pid"]):
-        if _wait_healthy(info["pid"], timeout):
-            return {**status(), "started": False, "note": "already running"}
-        raise VisionError("The vision model process exists but is not answering. Run: vision stop")
+    # already running, or still loading: never start a second copy
+    state = _probe()
+    if state == "ok":
+        return {**status(), "started": False, "note": "already running"}
+    if state == "loading":
+        if _wait_ready(timeout):
+            return {**status(), "started": False, "note": "was loading, now ready"}
+        raise VisionError("The vision model is not answering. Run: vision stop")
 
     lock = config.state_dir() / "vision.lock"
     try:
@@ -106,12 +123,8 @@ def start() -> dict:
     except FileExistsError:
         if time.time() - lock.stat().st_mtime < timeout:
             # someone else is starting it; wait for their pid file then for health
-            t0 = time.time()
-            while time.time() - t0 < timeout:
-                info = _pid_info()
-                if info and _wait_healthy(info["pid"], timeout - (time.time() - t0)):
-                    return {**status(), "started": False, "note": "started by another command"}
-                time.sleep(1)
+            if _wait_ready(timeout, max_down=timeout):
+                return {**status(), "started": False, "note": "started by another command"}
             raise VisionError("Timed out waiting for another command to start the vision model.")
         lock.unlink(missing_ok=True)  # stale lock from a crash
         return start()
@@ -153,24 +166,33 @@ def start() -> dict:
 
 
 def stop() -> dict:
+    """Stop OUR vision server (by the PID we saved), and confirm the port went quiet."""
     info = _pid_info()
-    if not info or not _pid_alive(info["pid"]):
+    if _probe() == "down":
         (config.state_dir() / PID_FILE).unlink(missing_ok=True)
         return {"stopped": False, "note": "was not running"}
-    subprocess.run(["taskkill", "/PID", str(info["pid"]), "/F"], capture_output=True)
-    for _ in range(30):
-        if not _pid_alive(info["pid"]):
-            break
+    if not info:
+        raise VisionError("A server answers on the vision port but we have no record of starting it; "
+                          "not stopping it. Close it by hand or change vision.port.")
+    r = subprocess.run(["taskkill", "/PID", str(info["pid"]), "/F"], capture_output=True, text=True)
+    for _ in range(40):
+        if _probe() == "down":
+            (config.state_dir() / PID_FILE).unlink(missing_ok=True)
+            return {"stopped": True, "pid": info["pid"]}
         time.sleep(0.5)
-    (config.state_dir() / PID_FILE).unlink(missing_ok=True)
-    return {"stopped": True, "pid": info["pid"]}
+    raise VisionError(f"Could not stop the vision model (pid {info['pid']}): {(r.stderr or r.stdout).strip()[:200]}")
+
+
+def _post(body: dict) -> dict:
+    req = urllib.request.Request(_url("/v1/chat/completions"), json.dumps(body).encode(),
+                                 {"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=900) as r:
+        return json.load(r)
 
 
 def ask(image_paths: list[Path], question: str, max_tokens: int = 600,
         max_side: int = 768, temperature: float = 0.2) -> str:
-    """Ask the vision model a question about one or more images."""
-    if not status()["running"]:
-        start()
+    """Ask the vision model a question about one or more images (starts it if needed)."""
     content = [{"type": "image_url",
                 "image_url": {"url": "data:image/jpeg;base64," + images.to_jpeg_b64(p, max_side)}}
                for p in image_paths]
@@ -181,11 +203,14 @@ def ask(image_paths: list[Path], question: str, max_tokens: int = 600,
         "temperature": temperature,
         "chat_template_kwargs": {"enable_thinking": False},
     }
-    req = urllib.request.Request(_url("/v1/chat/completions"), json.dumps(body).encode(),
-                                 {"Content-Type": "application/json"})
+    if _probe() != "ok":
+        start()
     try:
-        with urllib.request.urlopen(req, timeout=900) as r:
-            data = json.load(r)
+        data = _post(body)
     except urllib.error.HTTPError as e:
         raise VisionError(f"Vision model error {e.code}: {e.read().decode(errors='replace')[:300]}")
+    except urllib.error.URLError:
+        # server went away between calls: start it (or wait for it) once, then retry
+        start()
+        data = _post(body)
     return data["choices"][0]["message"]["content"].strip()

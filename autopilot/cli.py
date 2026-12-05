@@ -205,7 +205,8 @@ def cmd_caption(a):
     res = captions.caption_folder(run.dataset, lora["type"], lora["trigger"], note=a.note or "",
                                   overwrite=a.overwrite)
     run.log("caption", f"Captioned {res['captioned']} images with {vision.status()['model']}",
-            f"Rules: {lora['type']} captions" + (f"; note: {a.note}" if a.note else ""), source="tool")
+            f"Rules: {lora['type']} captions" + (f"; note: {a.note}" if a.note else ""), source="tool",
+            failed=len(res["failed"]) or None, first_errors=[f["error"] for f in res["failed"][:3]] or None)
     out({"ok": not res["failed"], **res,
          "next": "Read the captions (autopilot captions), fix weak ones (set-caption), then: autopilot done caption"})
 
