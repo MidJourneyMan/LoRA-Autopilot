@@ -217,9 +217,9 @@ class Guardian:
         while True:
             self.beat()
             try:
-                live.write(self.run)
+                _cli("--run", self.run.id, "page", timeout=60)
                 if not self.step():
-                    live.write(self.run)
+                    _cli("--run", self.run.id, "page", timeout=60)
                     break
             except Exception as e:
                 msg = f"{type(e).__name__}: {e}"

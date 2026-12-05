@@ -21,8 +21,10 @@ def refresh_live_page(job_dir):
     try:
         d = Path(job_dir).resolve()
         run_dir = next(p for p in d.parents if (p / "state.json").exists())
-        from autopilot import live, runs
-        live.write(runs.Run(run_dir.name))
+        # a fresh process each time: this runner lives for hours, the page code may change meanwhile
+        env = {**os.environ, "AUTOPILOT_GUARD": "1"}  # not the agent: do not count as agent activity
+        subprocess.run([sys.executable, "-m", "autopilot", "--run", run_dir.name, "page"],
+                       capture_output=True, timeout=60, env=env, cwd=str(Path(__file__).resolve().parents[2]))
     except Exception:
         pass
 

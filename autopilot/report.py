@@ -126,7 +126,7 @@ def build(run, live: bool = False) -> Path:
         H.append(live_mod.RELOAD_JS)
 
     out = d / "report.html"
-    tmp = d / "report.html.tmp"
+    tmp = d / f"report.{os.getpid()}.part"
     tmp.write_text("\n".join(H), encoding="utf-8")
     tmp.replace(out)
     if pick and not live:

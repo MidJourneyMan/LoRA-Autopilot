@@ -130,6 +130,12 @@ def _user_part(s: dict) -> dict:
                           + ("Follow the user's note in every step it applies to." if note else ""))}
 
 
+def cmd_page(a):
+    from autopilot import live
+    run = runs.get(a.run)
+    out({"ok": True, "page": str(live.write(run))})
+
+
 def cmd_status(a):
     run = runs.get(a.run)
     if run.state().get("active_job") or "train" in run.state().get("steps_done", []):
@@ -407,6 +413,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(fn=cmd_start)
 
     sub.add_parser("status", help="Where the run is and what's next").set_defaults(fn=cmd_status)
+    sub.add_parser("page", help="Rewrite the run page (report.html)").set_defaults(fn=cmd_page)
 
     p = sub.add_parser("scan", help="Size, shape, sharpness, duplicates")
     p.add_argument("--details", action="store_true"); p.set_defaults(fn=cmd_scan)
