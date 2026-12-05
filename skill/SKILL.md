@@ -13,7 +13,7 @@ Use the **lora-autopilot MCP tools** (`start`, `look`, `set_lora`, `train`, `wai
 
 Every tool returns one JSON object. Read `ok` first; if it is false, read `error`.
 
-**Call one tool at a time and wait for its result before the next.** They share one GPU. Some tools take a few minutes (`look`, `caption`, `score`, `judge_checkpoints`); that is normal.
+**Call one tool at a time and wait for its result before the next.** They share one GPU. Every tool answers within about 90 seconds. Long work comes back in parts: when a result says `"partial": true`, call the same tool again right away with the same arguments; it continues where it stopped. This happens with `caption`, `judge_checkpoints` and `wait`.
 
 ## Golden rules
 

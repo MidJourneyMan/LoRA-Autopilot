@@ -167,13 +167,19 @@ def compare_strip(run_dir: Path, state: dict, ckpt: str, strength: float = 1.0, 
 
 
 def judge(run_dir: Path, state: dict, sheets: list[Path], strength: float = 1.0,
-          extra_question: str = "") -> list[dict]:
-    """Ask the vision model to rate each checkpoint against the base model, one at a time."""
+          extra_question: str = "", skip: set | None = None, deadline: float | None = None) -> list[dict]:
+    """Ask the vision model to rate each checkpoint against the base model, one at a time.
+    `skip` = checkpoints already rated; stops (after at least one) once `deadline` passes."""
+    import time as _t
     from autopilot import vision
     out = render_dir(run_dir)
     ckpts = sorted(p.name for p in out.iterdir() if p.is_dir() and p.name.startswith("step_"))
     results = []
     for ck in ckpts:
+        if skip and ck in skip:
+            continue
+        if deadline and results and _t.time() > deadline:
+            break
         if not any((out / ck).glob(f"s{strength:.2f}_*.png")):
             continue
         strip = compare_strip(run_dir, state, ck, strength)

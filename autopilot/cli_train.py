@@ -218,6 +218,10 @@ def cmd_render(a):
     strengths = [float(x) for x in a.strengths.split(",")]
     only = a.checkpoints.split(",") if a.checkpoints else None
     res = evaluate.start_render(run.dir, s, attempt, only, strengths)
+    vj = s.get("vision_judgement") or {}
+    for st_ in strengths:
+        vj.pop(f"{st_:.2f}", None)  # new images: old ratings no longer apply
+    run.update(vision_judgement=vj)
     run.update(active_job={"kind": "render", "dir": res["job_dir"], "strength": strengths[0],
                            "started": time.time()})
     guard.ensure(run.id)

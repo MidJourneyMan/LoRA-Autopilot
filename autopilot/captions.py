@@ -44,17 +44,24 @@ def clean(text: str, lora_type: str, trigger: str) -> str:
 
 
 def caption_folder(folder: Path, lora_type: str, trigger: str, note: str = "",
-                   overwrite: bool = False) -> dict:
+                   overwrite: bool = False, fresh_after: float | None = None,
+                   deadline: float | None = None) -> dict:
+    """Caption every image. With `overwrite`, captions written after `fresh_after` count as done
+    (one pass can span several calls). Stops (after at least one) once `deadline` passes."""
     if lora_type not in TYPES:
         raise ValueError(f"type must be one of {TYPES}")
     prompt = prompt_for(lora_type, trigger, note)
     done, skipped, failed = [], [], []
     t0 = time.time()
+    todo = []
     for p in images.list_images(folder):
         txt = p.with_suffix(".txt")
-        if txt.exists() and not overwrite:
-            skipped.append(p.name)
-            continue
+        fresh = txt.exists() and (not overwrite or (fresh_after and txt.stat().st_mtime >= fresh_after))
+        (skipped if fresh else todo).append(p.name if fresh else p)
+    for p in todo:
+        if deadline and (done or failed) and time.time() > deadline:
+            break
+        txt = p.with_suffix(".txt")
         try:
             raw = vision.ask([p], prompt, max_tokens=300, max_side=1024)
             cap = clean(raw, lora_type, trigger)
@@ -64,6 +71,7 @@ def caption_folder(folder: Path, lora_type: str, trigger: str, note: str = "",
             failed.append({"file": p.name, "error": str(e)[:200]})
     return {
         "captioned": len(done),
+        "left": len(todo) - len(done) - len(failed),
         "skipped_existing": len(skipped),
         "failed": failed,
         "seconds": round(time.time() - t0, 1),

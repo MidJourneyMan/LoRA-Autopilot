@@ -25,7 +25,9 @@ INSTRUCTIONS = (
 server = MCPServer(name="lora-autopilot", instructions=INSTRUCTIONS, version="0.3.0")
 
 
-def _run(*args: str, timeout: int = 1800) -> str:
+def _run(*args: str, timeout: int = 115) -> str:
+    # Perplexity drops a tool call after about 2 minutes; long tools work in chunks under that,
+    # and nothing is left running after the call is gone.
     """Run one autopilot command and return its JSON text."""
     cmd = [sys.executable, "-m", "autopilot", *[str(a) for a in args if a is not None]]
     try:
@@ -118,7 +120,8 @@ def curate_restore(image: str, why: str = "") -> str:
 @server.tool()
 def caption(note: str = "", overwrite: bool = False) -> str:
     """Caption every image with the local vision model, using the rules for the LoRA type.
-    `note` = extra guidance; `overwrite` = redo existing captions."""
+    `note` = extra guidance; `overwrite` = redo existing captions. Works in chunks: if the result
+    says partial, call it again with the same arguments; it keeps what is done."""
     return _run("caption", *_opt("--note", note), *_opt("--overwrite", overwrite))
 
 
@@ -216,7 +219,8 @@ def score(strength: float = 1.0) -> str:
 @server.tool()
 def judge_checkpoints(strength: float = 1.0) -> str:
     """The vision model rates each rendered checkpoint against the base model: match (0-10),
-    prompts (0-10), artifacts, and whether no-trigger renders stayed the same."""
+    prompts (0-10), artifacts, and whether no-trigger renders stayed the same. Works in chunks:
+    if the result says partial, call it again; it keeps the ratings already done."""
     return _run("look", "-", "--grid", "--strength", str(strength))
 
 

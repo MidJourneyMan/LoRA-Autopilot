@@ -160,19 +160,41 @@ def cmd_contact_sheet(a):
          "images": len(images.list_images(run.dataset))})
 
 
+import time as _time
+
+T0 = _time.time()
+BUDGET_S = 80  # Perplexity drops a tool call after about 2 minutes: long tools work in chunks
+
+
 def cmd_look(a):
     run = runs.get(a.run)
     if a.grid:
         from autopilot import evaluate
         if not evaluate.render_dir(run.dir).exists():
             fail("Nothing rendered yet. Run: render, then wait.")
-        sheets = _sheets(run)
-        rows = evaluate.judge(run.dir, run.state(), sheets, a.strength,
-                              "" if a.question.startswith("-") else a.question)
-        run.update(vision_judgement={f"{a.strength:.2f}": rows})
-        out({"ok": True, "strength": a.strength, "checkpoints": [{k: v for k, v in r.items() if k != "raw"} for r in rows],
-             "how_to_read": "match = how much the LoRA's look shows (vs no LoRA); prompts = subjects still right; "
-                            "no_trigger should be 'same'. Compare with score before you pick."})
+        key = f"{a.strength:.2f}"
+        have = {r["checkpoint"]: r for r in (run.state().get("vision_judgement") or {}).get(key, [])}
+        sheets = sorted(run.sheets.glob("sheet_*.jpg")) or _sheets(run)
+        new = evaluate.judge(run.dir, run.state(), sheets, a.strength,
+                             "" if a.question.startswith("-") else a.question,
+                             skip=set(have), deadline=T0 + BUDGET_S)
+        have.update({r["checkpoint"]: r for r in new})
+        rows = [have[k] for k in sorted(have)]
+        allj = run.state().get("vision_judgement") or {}
+        allj[key] = rows
+        run.update(vision_judgement=allj)
+        rendered = sorted(p.name for p in evaluate.render_dir(run.dir).iterdir()
+                          if p.is_dir() and p.name.startswith("step_") and any(p.glob(f"s{key}_*.png")))
+        left = [c for c in rendered if c not in have]
+        res = {"ok": True, "strength": a.strength,
+               "checkpoints": [{k: v for k, v in r.items() if k != "raw"} for r in rows],
+               "how_to_read": "match = how much the LoRA's look shows (vs no LoRA); prompts = subjects still right; "
+                              "no_trigger should be 'same'. Compare with score before you pick."}
+        if left:
+            res.update(partial=True, left=left,
+                       next=f"{len(left)} checkpoints still to rate. Call judge_checkpoints again right away; "
+                            "it keeps the ratings already done.")
+        out(res)
     elif a.images:
         paths = [_resolve_image(run, r) for r in a.images][:16]
         answer = vision.ask(paths, a.question, max_tokens=a.max_tokens, max_side=768)
@@ -278,14 +300,24 @@ def cmd_caption(a):
         fail("Set the LoRA type and trigger word first: autopilot set --type ... --trigger ...")
     if "curate" not in run.state()["steps_done"]:
         run.mark_done("curate")
+    since = run.state().get("caption_pass_since")
+    if a.overwrite and not since:
+        since = _time.time()
+        run.update(caption_pass_since=since)  # one overwrite pass may span several calls
     res = captions.caption_folder(run.dataset, lora["type"], lora["trigger"],
                                   note="; ".join(x for x in (run.state().get("note"), a.note) if x),
-                                  overwrite=a.overwrite)
+                                  overwrite=bool(since), fresh_after=since, deadline=T0 + BUDGET_S)
+    if not res["left"]:
+        run.update(caption_pass_since=None)
     run.log("caption", f"Captioned {res['captioned']} images with {vision.status()['model']}",
             f"Rules: {lora['type']} captions" + (f"; note: {a.note}" if a.note else ""), source="tool",
             failed=len(res["failed"]) or None, first_errors=[f["error"] for f in res["failed"][:3]] or None)
-    out({"ok": not res["failed"], **res,
-         "next": "Read the captions (autopilot captions), fix weak ones (set-caption), then: autopilot done caption"})
+    if res["left"]:
+        res.update(partial=True, next=f"{res['left']} images still to caption. Call caption again right away "
+                                      "(same note); it keeps the captions already written.")
+    else:
+        res["next"] = "Read the captions (captions), fix weak ones (set_caption), then: done caption"
+    out({"ok": not res["failed"], **res})
 
 
 def cmd_captions(a):
