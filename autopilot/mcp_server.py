@@ -52,6 +52,16 @@ def _opt(flag: str, value) -> list[str]:
 # ------------------------------------------------------------------ run + dataset
 
 @server.tool()
+def how_to_use() -> str:
+    """The user guide: how to start a run, what the user can choose (type, name, trigger, note),
+    the four types, speed presets, and where the results go. Call it when the user asks how this
+    works or what they can do, and answer from it in plain words."""
+    from pathlib import Path
+    p = Path(__file__).resolve().parent.parent / "docs" / "HOW_TO_USE.md"
+    return json.dumps({"ok": True, "guide": p.read_text(encoding="utf-8")})
+
+
+@server.tool()
 def start(folder: str, trigger: str = "", name: str = "", type: str = "", note: str = "") -> str:
     """Start a new run from a folder of images. Makes a working copy (the original folder is never
     changed), scans it and builds contact sheets. Returns the run id and a scan summary.
