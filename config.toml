@@ -16,5 +16,7 @@ server = "vendor/llama.cpp/llama-server.exe"
 model = "models/qwen4/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"
 mmproj = "models/qwen4/mmproj-Qwen4-35B-A3B-Q8_0.gguf"
 port = 8291
-context = 65536
+context = 32768
+# Free GPU memory needed before the vision model may start (it refuses otherwise).
+vram_gb = 26
 startup_timeout = 300

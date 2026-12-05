@@ -61,27 +61,89 @@ def status() -> dict:
             "port": _cfg()["port"], "model": Path(_cfg()["model"]).name}
 
 
-def start() -> dict:
-    st = status()
-    if st["running"]:
-        return {**st, "started": False, "note": "already running"}
-    cfg = _cfg()
-    server, model, mmproj = (config.path(cfg[k]) for k in ("server", "model", "mmproj"))
-    for f in (server, model, mmproj):
-        if not f.exists():
-            raise VisionError(f"Missing file: {f}. See README, 'Install'.")
-    log = open(config.state_dir() / "vision.log", "w", encoding="utf-8")
-    flags = 0
-    if os.name == "nt":
-        flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
-    proc = subprocess.Popen(
-        [str(server), "-m", str(model), "--mmproj", str(mmproj), "-ngl", "999",
-         "-c", str(cfg.get("context", 65536)), "--host", "127.0.0.1", "--port", str(cfg["port"])],
-        stdout=log, stderr=subprocess.STDOUT, creationflags=flags,
-    )
-    (config.state_dir() / PID_FILE).write_text(json.dumps({"pid": proc.pid, "started": time.time()}))
+def _free_vram_gb() -> float | None:
+    q = subprocess.run(["nvidia-smi", "--query-gpu=memory.used,memory.total",
+                        "--format=csv,noheader,nounits"], capture_output=True, text=True)
+    if q.returncode != 0:
+        return None
+    used, total = (int(x) for x in q.stdout.strip().splitlines()[0].split(","))
+    return (total - used) / 1024
+
+
+def _wait_healthy(pid: int, timeout: float) -> bool:
     t0 = time.time()
-    while time.time() - t0 < cfg.get("startup_timeout", 300):
+    while time.time() - t0 < timeout:
+        if _healthy():
+            return True
+        if not _pid_alive(pid):
+            return False
+        time.sleep(1)
+    return False
+
+
+def start() -> dict:
+    """Start the vision model, at most ONE copy, and only if the GPU has room.
+
+    Two guards (a frozen PC on Dec 4 came from skipping them):
+      - a lock file, so two commands started at once can't each load a copy;
+      - a free-VRAM check, so the model never spills into system RAM
+        (on Windows that makes the whole PC crawl or freeze).
+    """
+    cfg = _cfg()
+    timeout = cfg.get("startup_timeout", 300)
+
+    # already running, or another command is starting it right now: wait for that one
+    info = _pid_info()
+    if info and _pid_alive(info["pid"]):
+        if _wait_healthy(info["pid"], timeout):
+            return {**status(), "started": False, "note": "already running"}
+        raise VisionError("The vision model process exists but is not answering. Run: vision stop")
+
+    lock = config.state_dir() / "vision.lock"
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        os.close(fd)
+    except FileExistsError:
+        if time.time() - lock.stat().st_mtime < timeout:
+            # someone else is starting it; wait for their pid file then for health
+            t0 = time.time()
+            while time.time() - t0 < timeout:
+                info = _pid_info()
+                if info and _wait_healthy(info["pid"], timeout - (time.time() - t0)):
+                    return {**status(), "started": False, "note": "started by another command"}
+                time.sleep(1)
+            raise VisionError("Timed out waiting for another command to start the vision model.")
+        lock.unlink(missing_ok=True)  # stale lock from a crash
+        return start()
+
+    try:
+        server, model, mmproj = (config.path(cfg[k]) for k in ("server", "model", "mmproj"))
+        for f in (server, model, mmproj):
+            if not f.exists():
+                raise VisionError(f"Missing file: {f}. See README, 'Install'.")
+        need = float(cfg.get("vram_gb", 26))
+        free = _free_vram_gb()
+        if free is not None and free < need:
+            raise VisionError(
+                f"Not enough free GPU memory for the vision model: {free:.1f} GB free, needs {need:.0f} GB. "
+                "Something else is using the GPU (a training job, a render, or another model). "
+                "Check with: gpu")
+        log = open(config.state_dir() / "vision.log", "w", encoding="utf-8")
+        flags = 0
+        if os.name == "nt":
+            flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
+        proc = subprocess.Popen(
+            [str(server), "-m", str(model), "--mmproj", str(mmproj), "-ngl", "999",
+             "-c", str(cfg.get("context", 32768)), "-np", "1",
+             "--host", "127.0.0.1", "--port", str(cfg["port"])],
+            stdout=log, stderr=subprocess.STDOUT, creationflags=flags,
+        )
+        (config.state_dir() / PID_FILE).write_text(json.dumps({"pid": proc.pid, "started": time.time()}))
+    finally:
+        lock.unlink(missing_ok=True)
+
+    t0 = time.time()
+    while time.time() - t0 < timeout:
         if proc.poll() is not None:
             raise VisionError(f"Vision model exited during startup. See {config.state_dir() / 'vision.log'}")
         if _healthy():
