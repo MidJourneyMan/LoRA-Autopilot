@@ -94,7 +94,7 @@ If the user asked for a quick demo or a test, use `recommend(preset="quick")` (a
 ### 6. Train (step: train)
 `train()`
 
-This stops the vision model, checks GPU memory and starts training in the background. Then call `wait()`. It returns after at most 10 minutes, or earlier when something happens. Read `event`:
+This stops the vision model, checks GPU memory and starts training in the background. Then call `wait()`. It returns after about 90 seconds, or earlier when something happens. Read `event`:
 - `still_running`: log nothing, just call `wait()` again, immediately. Keep doing this until it says `finished`; training takes hours and that is expected. Do not stop, summarise or hand back to the user in between.
 - `finished`: go to step 7.
 - `failed` or `stalled`: read `error_kind` and `error_tail`, fix the cause, log why, then `train()` again (at most 3 attempts in total):

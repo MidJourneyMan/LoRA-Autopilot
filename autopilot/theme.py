@@ -209,8 +209,8 @@ img,.pane,.gal img,.film img,.mx img{border-radius:0!important}
 .steps button.now::before{content:"● ";color:var(--accent)}
 .steps button.sel,.insp .chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .steps button.sel::before{color:var(--on-accent)}
-.steps button.sel:hover:not(:disabled),.insp .chip.on:hover{background:var(--accent-deep);border-color:var(--accent-deep);color:var(--ink)}
-.steps button.sel:hover::before{color:var(--ink)}
+.steps button.sel:hover:not(:disabled),.insp .chip.on:hover{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.steps button.sel:hover::before{color:var(--on-accent)}
 .steps button:disabled{opacity:.4;cursor:default}
 .steps span.hint{font-family:var(--mono);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--mid);margin-left:.4rem;border:0;padding:0;background:none}
 .steppanel{margin-top:.75rem;border-left:2px solid var(--accent)}

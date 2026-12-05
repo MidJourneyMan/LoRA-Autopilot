@@ -172,9 +172,10 @@ def train(why: str = "") -> str:
 @server.tool()
 def wait(minutes: int = 10) -> str:
     """Wait for the running job (training or rendering). Returns when it finishes or fails, or after
-    `minutes` with event 'still_running' (then just call wait again)."""
-    minutes = max(1, min(int(minutes), 25))
-    return _run("wait", "--timeout", str(minutes), timeout=minutes * 60 + 120)
+    about 90 seconds with event 'still_running': then call wait again right away, as many times as
+    it takes. (Returns within 90 s because tool calls time out at about 2 minutes.)"""
+    seconds = max(30, min(int(minutes) * 60, 90))
+    return _run("wait", "--seconds", str(seconds), timeout=seconds + 25)
 
 
 @server.tool()

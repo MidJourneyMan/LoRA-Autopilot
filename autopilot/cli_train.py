@@ -155,7 +155,7 @@ def cmd_wait(a):
     if not j:
         _fail("Nothing is running. Start with: train   or   render")
     d = Path(j["dir"])
-    timeout = a.timeout * 60
+    timeout = a.seconds if a.seconds else a.timeout * 60
     guard.ensure(run.id)
     if j["kind"] == "train":
         r = train.wait(d, timeout, on_checkpoint=a.every_checkpoint, on_poll=lambda: live.safe_write(run))
@@ -300,6 +300,7 @@ def register(sub):
 
     p = sub.add_parser("wait", help="Wait for training or rendering")
     p.add_argument("--timeout", type=int, default=20, help="minutes (default 20)")
+    p.add_argument("--seconds", type=int, help="return after this many seconds instead (MCP uses 90)")
     p.add_argument("--every-checkpoint", action="store_true"); p.set_defaults(fn=cmd_wait)
 
     sub.add_parser("train-status", help="Training progress right now").set_defaults(fn=cmd_train_status)
