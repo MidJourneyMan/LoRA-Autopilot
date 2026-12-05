@@ -57,6 +57,10 @@ def cmd_tune(a):
         _fail(f"Unknown setting {a.key!r}. Known: {sorted(rec['settings'])}")
     if not a.why:
         _fail("Say why: --why \"...\"")
+    if a.key == "flip" and a.value.lower() in ("1", "true", "yes", "on") and \
+            (s["lora"].get("type") in ("character", "hybrid")):
+        _fail("Refused: flipping a face confuses the model (a person's left and right sides differ; AI Toolkit's "
+              "docs warn about this). Flip stays off for a character or hybrid LoRA.")
     old = rec["settings"][a.key]["value"]
     raw = a.value
     if isinstance(old, bool):

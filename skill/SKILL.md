@@ -89,17 +89,15 @@ When the captions are good: `done(step="caption", why="33 captions checked; rewr
 ### 5. Settings (step: settings)
 `recommend()`
 
-Every setting comes with a reason. Accept them unless you have a specific reason from what you saw in the data. Small sets already get more steps: do not lower them, the best checkpoint is picked from the tests anyway.
+Every setting comes with a reason and follows AI Toolkit's own recommendations. Accept them unless you have a specific reason from what you saw in the data. Do not lower the steps for a small set: the best checkpoint is picked from the tests anyway.
 
-**Decide `flip` by looking** (character, hybrid and object; a style has it on already). Ask:
+**`flip`** is off. Never turn it on for a character or hybrid (faces are not symmetric). For a style or object you may turn it on, but only after checking:
 
-`look(question="Is anything one-sided in these images: hair parted or swept to one side, a scar, a mark or tattoo on one side, a logo, writing, an asymmetric outfit? Answer yes or no for each image, then one line overall.")`
+`look(question="Is there any writing, logo, or one-sided detail in these images? Answer per image, then one line overall.")`
 
-If nothing is one-sided, turn mirrored copies on, with what you saw:
+`tune(key="flip", value="true", why="Checked all 24: no writing, logos or one-sided details, so mirrored copies are safe and double the variety.")`
 
-`tune(key="flip", value="true", why="Checked all 10: symmetric outfit, straight bangs, no text or logo, so mirrored copies are safe and double the variety.")`
-
-Otherwise leave it off and log why. Change one value at a time, always with a reason.
+Change one value at a time, always with a reason.
 
 If the user asked for a quick demo or a test, use `recommend(preset="quick")` (about 30 minutes of training).
 

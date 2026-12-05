@@ -40,11 +40,12 @@ TYPE_DEFAULTS = {
 }
 
 
-# Below this many images, each one is seen more often. Measured: the Akane character + style run
-# (10 images) scored best at step 1600 of 2000 at batch 1, about 160 views per image.
-SMALL_SET = 20
-SMALL_SET_BOOST = 1.6
-MULTI_RES = [512, 768]  # extra sizes added below the main resolution for small sets
+# Sources: AI Toolkit's own example configs (vendor/ai-toolkit/config/examples/train_lora_*.yaml)
+# train for 2000-3000 steps at batch 1 ("500 - 4000 is a good range") and use resolutions
+# [512, 768, 1024]; its app defaults to the same sizes, 3000 steps and no flipping. Its docs
+# (ui/src/docs.tsx, datasets.flip) warn that flipping faces and text is destructive.
+REFERENCE_IMAGE_STEPS = 2000  # images seen in AI Toolkit's 2000-step, batch-1 examples
+MULTI_RES = [512, 768]        # extra sizes below the main resolution
 
 
 def _round(x: int, step: int = 50) -> int:
@@ -87,37 +88,37 @@ def recommend(n_images: int, lora_type: str, min_side: int, free_vram_gb: float,
     put("learning_rate", lr, why_lr)
 
     # steps from "how many times the model sees each image"
-    small = n_images < SMALL_SET
-    if small and preset != "quick":
-        views = round(views * SMALL_SET_BOOST)
     if preset == "quick":
         steps, save_every = 300, 100
         put("steps", steps, "Quick demo preset: a short run that shows the whole loop, not a finished LoRA.")
     else:
-        raw = math.ceil(n_images * views / batch)
-        steps = min(4000, max(600, _round(raw)))
-        clamp = "" if steps == _round(raw) else f" (clamped from {_round(raw)} to stay between 600 and 4000)"
-        put("steps", steps,
-            f"{n_images} images x {views} views each / batch {batch} = {raw} steps{clamp}. "
-            + (f"A small set: each image is seen more often (a 10-image test peaked near 160 views per image). "
-               "Going long is safe because the best checkpoint is picked from the tests, not the last one."
-               if small else f"{captions_label(lora_type).capitalize()} LoRAs usually settle around {views} views per image."))
+        per_image = math.ceil(n_images * views / batch)
+        floor = math.ceil(REFERENCE_IMAGE_STEPS / batch)
+        raw = max(per_image, floor)
+        steps = min(4000, _round(raw))
+        why = (f"AI Toolkit's own examples train {REFERENCE_IMAGE_STEPS} steps at batch 1 (its range: 500 to 4000); "
+               f"at batch {batch} that is {floor} steps." if floor >= per_image else
+               f"{n_images} images x about {views} views each / batch {batch} = {per_image} steps, more than AI Toolkit's "
+               f"{REFERENCE_IMAGE_STEPS}-step examples, so every image is still seen enough.")
+        if steps < _round(raw):
+            why += " Capped at 4000, the top of AI Toolkit's range."
+        put("steps", steps, why + " The best checkpoint is picked from the tests, not the last one.")
         save_every = _round(steps / 10)
     put("save_every", save_every,
         f"A checkpoint every {save_every} steps gives about {steps // save_every} to compare, "
         "so the best point can be picked instead of guessed.")
 
-    # more variety from the same images
-    if lora_type == "style":
-        put("flip", True, "Mirrored copies double the variety, and a style looks the same mirrored.")
-    else:
-        put("flip", False, "Off until checked: mirroring also flips one-sided details (hair parted on one side, a scar, "
-                           "a logo, text). Look at the images and turn it on if nothing is one-sided.")
-    multi = small and s["resolution"]["value"] == 1024
+    # sizes and mirroring, as AI Toolkit recommends
+    multi = s["resolution"]["value"] == 1024
     put("multi_res", multi,
-        "A small set: every image is also trained at 512 and 768 px, which adds variety and teaches the subject at "
-        "different sizes." if multi else
-        "Enough images for variety, or images too small for extra sizes: one size only." )
+        "Train at 512, 768 and 1024 px, AI Toolkit's default for current models: the subject is learned at "
+        "different sizes." if multi else "Images are too small for the extra sizes: one size only.")
+    if lora_type == "character" or lora_type == "hybrid":
+        put("flip", False, "Off: AI Toolkit's docs warn that flipping a face confuses the model, because a person's "
+                           "left and right sides are not identical.")
+    else:
+        put("flip", False, "Off by default, as in AI Toolkit. Mirrored copies double the variety, but they also flip "
+                           "text, logos and one-sided details; turn on only after checking the images have none.")
 
     put("caption_dropout", 0.05,
         "5% of steps train with an empty caption, so the LoRA also learns the concept itself, not only the words.")
@@ -134,11 +135,6 @@ def recommend(n_images: int, lora_type: str, min_side: int, free_vram_gb: float,
             "checkpoints": steps // save_every,
         },
     }
-
-
-def captions_label(t: str) -> str:
-    from autopilot import captions
-    return captions.label(t)
 
 
 def flat(rec: dict) -> dict:
