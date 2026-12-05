@@ -1,4 +1,7 @@
-"""live.html: a progress page for a run that refreshes itself while jobs run.
+"""report.html while a run is going: live progress that refreshes itself.
+
+One file for the whole run: this module writes report.html until the report step is done,
+then report.build() turns the same file into the full report.
 
 Rewritten every time `wait` polls (every ~15 s) and by `status` / `train-status`,
 so the user can watch an overnight run in a browser tab.
@@ -10,7 +13,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from autopilot import inspector, jobs, report, runs, train
+from autopilot import inspector, jobs, report, runs, steps_view, train
 
 CSS = report.CSS + """
 .bar{height:14px;background:#262a31;border-radius:99px;overflow:hidden;margin:10px 0}
@@ -20,7 +23,7 @@ CSS = report.CSS + """
 .steps span{display:inline-block;padding:3px 10px;margin:3px;border-radius:99px;border:1px solid #262a31;font-size:13px;color:#9a9da6}
 .steps span.done{color:#0e0f12;background:#7fd88f;border-color:#7fd88f}
 .steps span.now{color:#0e0f12;background:#7cc4ff;border-color:#7cc4ff}
-"""
+""" + steps_view.CSS
 
 
 def _gpu() -> str:
@@ -33,8 +36,14 @@ def _gpu() -> str:
         return ""
 
 
+def page(run) -> Path:
+    return run.dir / "report.html"
+
+
 def write(run: runs.Run, job: dict | None = None) -> Path:
     s = run.state()
+    if "report" in s.get("steps_done", []):
+        return page(run)  # the final report lives in this file now; never overwrite it
     e = report._e
     done = s.get("steps_done", [])
     nxt = run.next_step()
@@ -49,9 +58,8 @@ def write(run: runs.Run, job: dict | None = None) -> Path:
          f"<div class='sub'>LoRA Autopilot · live progress · updated {datetime.now():%H:%M:%S}"
          f"{' · refreshes every 15 s' if refresh else ''}</div>",
          f"<h1>{e(s['lora'].get('name') or 'New LoRA')}</h1>"]
-    H.append("<div class='steps'>" + "".join(
-        f"<span class='{'done' if st in done else 'now' if st == nxt else ''}'>{report.STEP_LABELS[st]}</span>"
-        for st in runs.STEPS) + "</div>")
+    H.append(steps_view.badges(run, s))
+    H.append(steps_view.panels(run, s))
 
     # current job
     js = jobs.status(Path(active["dir"])) if active else {}
@@ -102,7 +110,7 @@ def write(run: runs.Run, job: dict | None = None) -> Path:
         H.append(f"<div>{p.get('images_done', 0)} of {p.get('images_total', 0)} test images rendered</div>")
         H.append(f"<div class='sub'>{e(_gpu())}</div></div>")
     elif nxt is None:
-        H.append(f"<h2>Finished</h2><div class='card'>The report is ready: <a href='report.html' style='color:#7cc4ff'>open report.html</a></div>")
+        H.append("<h2>Finished</h2><div class='card'>Building the full report: this page turns into it in a moment.</div>")
     else:
         H.append(f"<h2>Now</h2><div class='card'>{e(runs.NEXT_HINT.get(nxt, ''))}<div class='sub'>{e(_gpu())}</div></div>")
 
@@ -118,10 +126,10 @@ def write(run: runs.Run, job: dict | None = None) -> Path:
         H.append(f"<div class='{cls}'><div class='t'><span class='tag'>{e(report.STEP_LABELS.get(en['step'], en['step']))}</span>"
                  f"{e(en['time'][11:16])}</div><div class='d'>{e(en['decision'])}</div><div class='w'>{e(en.get('why'))}</div></div>")
     H.append("</div></main>")
-    H.append(f"<script>{inspector.LIGHTBOX_JS}</script>{reload_js}")
+    H.append(f"<script>{inspector.LIGHTBOX_JS}</script><script>{steps_view.JS}</script>{reload_js}")
 
-    out = run.dir / "live.html"
-    tmp = run.dir / "live.html.tmp"
+    out = page(run)
+    tmp = run.dir / "report.html.tmp"
     tmp.write_text("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
                    + "\n".join(H), encoding="utf-8")
     tmp.replace(out)

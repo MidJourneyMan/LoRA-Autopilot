@@ -99,9 +99,10 @@ def cmd_start(a):
                 source="user")
     from autopilot import live
     live.safe_write(run)
-    opened = open_in_browser(run.dir / "live.html")
+    opened = open_in_browser(live.page(run))
     out({"ok": True, "run_id": run.id, **_user_part(run.state()),
-         "live_page": str(run.dir / "live.html"), "live_page_opened": opened, "run_dir": str(run.dir), "images": len(files),
+         "page": str(live.page(run)), "page_opened": opened,
+         "page_note": "One page for the whole run: live progress now, the full report at the end.", "run_dir": str(run.dir), "images": len(files),
          "contact_sheets": [str(p) for p in sheets], "scan": _scan_summary(scan, False),
          "next": runs.NEXT_HINT["understand"]})
 
@@ -138,7 +139,7 @@ def cmd_status(a):
     nxt = run.next_step()
     from autopilot import live
     live.safe_write(run)
-    out({"ok": True, "run_id": run.id, "live_page": str(run.dir / "live.html"), "run_dir": str(run.dir), "source": s["source"],
+    out({"ok": True, "run_id": run.id, "page": str(live.page(run)), "run_dir": str(run.dir), "source": s["source"],
          "lora": s["lora"], "steps_done": s["steps_done"], "next_step": nxt,
          "next_hint": runs.NEXT_HINT.get(nxt, "Run complete."),
          "images_in_dataset": len(images.list_images(run.dataset)),

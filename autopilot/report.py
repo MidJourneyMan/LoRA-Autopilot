@@ -6,7 +6,7 @@ import os
 from datetime import datetime
 from pathlib import Path
 
-from autopilot import evaluate, images, inspector, train
+from autopilot import evaluate, images, inspector, steps_view, train
 
 STEP_LABELS = {
     "start": "Start", "understand": "Understand", "curate": "Curate", "caption": "Caption",
@@ -37,7 +37,7 @@ img.full{max-width:100%;border-radius:8px;border:1px solid var(--line)}
 code{background:#20232a;padding:1px 6px;border-radius:4px}
 svg text{fill:var(--mid);font-size:11px}
 details summary{cursor:pointer;color:var(--mid);margin:10px 0}
-""" + inspector.CSS
+""" + inspector.CSS + steps_view.CSS
 
 
 def _e(x) -> str:
@@ -109,6 +109,9 @@ def build(run) -> Path:
          f"<style>{CSS}</style><main>"]
     H.append(f"<div class='sub'>LoRA Autopilot · run {_e(run.id)}</div>")
     H.append(f"<h1>{_e(lora.get('name'))}</h1>")
+    s_now = dict(s, steps_done=list(dict.fromkeys([*s.get("steps_done", []), "report"])))
+    H.append(steps_view.badges(run, s_now))
+    H.append(steps_view.panels(run, s_now))
     mine = s.get("user_choices") or {}
     you = lambda k: " <span class='sub'>(your choice)</span>" if k in mine else ""
     pills = [f"{_e(lora.get('type'))} LoRA{you('type')}", f"trigger <code>{_e(lora.get('trigger'))}</code>{you('trigger')}",
@@ -220,7 +223,7 @@ def build(run) -> Path:
         H.append(f"<h2>Files</h2><p>LoRA: <code>{_e(_rel(d, pick['file']))}</code><br>Model card: <code>final/MODEL_CARD.md</code></p>")
     H.append("<p class='sub' style='margin-top:40px'>Made by LoRA Autopilot. Decisions by Perplexity Portable Computer (PPLX 27B, local); "
              "vision by Qwen 4 (local); training with AI Toolkit; everything ran on this PC.</p></main>")
-    H.append(f"<script>{inspector.LIGHTBOX_JS}</script>")
+    H.append(f"<script>{inspector.LIGHTBOX_JS}</script><script>{steps_view.JS}</script>")
 
     out = d / "report.html"
     out.write_text("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"

@@ -1,4 +1,4 @@
-"""Interactive image inspector for report.html and live.html. Plain HTML/CSS/JS, no internet.
+"""Interactive image inspector for the run page (report.html). Plain HTML/CSS/JS, no internet.
 
 - Stage: base model vs a checkpoint, synced hover zoom (wheel = zoom level),
   three modes: side by side, wipe, flicker.

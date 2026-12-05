@@ -17,7 +17,7 @@ from pathlib import Path
 
 
 def refresh_live_page(job_dir):
-    """Rewrite the run's live.html, so the page moves even when no agent is watching."""
+    """Rewrite the run's page (report.html), so it moves even when no agent is watching."""
     try:
         d = Path(job_dir).resolve()
         run_dir = next(p for p in d.parents if (p / "state.json").exists())
