@@ -211,8 +211,7 @@ img,.pane,.gal img,.film img,.mx img{border-radius:0!important}
 .steps button.sel::before{color:var(--on-accent)}
 .steps button.sel:hover:not(:disabled),.insp .chip.on:hover{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .steps button.sel:hover::before{color:var(--on-accent)}
-.steps button.later{opacity:.45}
-.steps button.later.sel{opacity:1}
+.steps button:disabled{opacity:.4;cursor:default}
 .steps span.hint{font-family:var(--mono);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--mid);margin-left:.4rem;border:0;padding:0;background:none}
 .steppanel{margin-top:.75rem;border-left:2px solid var(--accent)}
 .steppanel h3{margin-top:0;color:var(--ink)}

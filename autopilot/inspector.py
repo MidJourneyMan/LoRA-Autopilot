@@ -273,7 +273,7 @@ def section(run_dir: Path, state: dict, title: str = "Inspect the results") -> s
     if not data:
         return ""
     js_data = json.dumps(data).replace("</", "<\\/")
-    return (f"<h3>{title}</h3>"
+    return (f"<h2>{title}</h2>"
             "<p class='sub'>Base model on the left, LoRA on the right: same prompt, same seed. "
             "Hover to zoom both at the same spot; scroll to zoom further; click for full screen.</p>"
             "<div id='insp' class='insp'>"
