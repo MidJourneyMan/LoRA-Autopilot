@@ -1,0 +1,22 @@
+# Reference material, not part of the project
+Ref/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Model weights and big files
+models/
+*.safetensors
+*.gguf
+*.ckpt
+
+# Run output (one example run gets added explicitly later)
+runs/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
