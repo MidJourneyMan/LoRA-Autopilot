@@ -77,14 +77,17 @@ def _line_svg(series: list[tuple[str, list[tuple[float, float]], str]], w=560, h
     return "".join(out)
 
 
-def _smooth(points: list[tuple[int, float]], n=60) -> list[tuple[float, float]]:
+def _smooth(points: list[tuple[int, float]], n=80) -> list[tuple[float, float]]:
+    """Rolling mean (window = 1/12 of the run), sampled to about n points."""
     if not points:
         return []
-    k = max(1, len(points) // n)
+    w = max(5, len(points) // 12)
+    vals = [v for _, v in points]
     out = []
-    for i in range(0, len(points), k):
-        chunk = points[i:i + k]
-        out.append((chunk[-1][0], sum(v for _, v in chunk) / len(chunk)))
+    step = max(1, len(points) // n)
+    for i in range(0, len(points), step):
+        lo = max(0, i - w + 1)
+        out.append((points[i][0], sum(vals[lo:i + 1]) / (i + 1 - lo)))
     return out
 
 
@@ -179,7 +182,9 @@ def build(run) -> Path:
     H.append("<h2>The dataset</h2>")
     src = s.get("source")
     H.append(f"<p class='sub'>From <code>{_e(src)}</code> (left untouched). The agent worked on a copy.</p>")
-    for sh in sorted(run.sheets.glob("sheet_*.jpg")):
+    for old in run.sheets.glob("sheet_*.jpg"):
+        old.unlink()
+    for sh in images.contact_sheets(images.list_images(run.dataset), run.sheets):
         H.append(f"<div class='scroll'><img class='full' src='{_rel(d, sh)}' loading='lazy'></div>")
     drops = [e for e in log if e["step"] == "curate" and e.get("image")]
     if drops:

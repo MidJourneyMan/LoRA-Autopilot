@@ -227,7 +227,11 @@ def cmd_score(a):
                           "leak_gain: the look shows up WITHOUT the trigger (higher = leaking). "
                           "score combines them; it is a hint, not the decision.")
     res["grids"] = [str(p) for p in sorted(evaluate.render_dir(run.dir).glob("grid_*.jpg"))]
-    _out({"ok": True, **res})
+    short = dict(res)
+    short["checkpoints"] = [{k: v for k, v in c.items() if k not in ("per_prompt_likeness", "likeness_style",
+                                                                      "likeness_subject", "images")}
+                            for c in res["checkpoints"]]
+    _out({"ok": True, **short})
 
 
 def cmd_pick(a):

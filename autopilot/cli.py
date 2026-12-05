@@ -116,15 +116,15 @@ def cmd_look(a):
     run = runs.get(a.run)
     if a.grid:
         from autopilot import evaluate
-        paths = sorted(evaluate.render_dir(run.dir).glob("grid_*.jpg"))
-        if not paths:
-            fail("No render grids yet. Run: render, then wait.")
-        q = ("Each grid shows test renders of a LoRA in training: the top row is the base model WITHOUT the "
-             "LoRA, each row below is a checkpoint (later steps lower down), each column is one prompt. "
-             "Columns ending in -notrig were rendered without the trigger word and should look like the top row.\n"
-             + a.question)
-        answer = vision.ask(paths[:4], q, max_tokens=a.max_tokens, max_side=2000)
-        shown = [p.name for p in paths[:4]]
+        if not evaluate.render_dir(run.dir).exists():
+            fail("Nothing rendered yet. Run: render, then wait.")
+        sheets = _sheets(run)
+        rows = evaluate.judge(run.dir, run.state(), sheets, a.strength,
+                              "" if a.question.startswith("-") else a.question)
+        run.update(vision_judgement={f"{a.strength:.2f}": rows})
+        out({"ok": True, "strength": a.strength, "checkpoints": [{k: v for k, v in r.items() if k != "raw"} for r in rows],
+             "how_to_read": "match = how much the LoRA's look shows (vs no LoRA); prompts = subjects still right; "
+                            "no_trigger should be 'same'. Compare with score before you pick."})
     elif a.images:
         paths = [_resolve_image(run, r) for r in a.images][:16]
         answer = vision.ask(paths, a.question, max_tokens=a.max_tokens, max_side=768)
@@ -316,7 +316,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("look", help="Ask the vision model about the images")
     p.add_argument("question"); p.add_argument("--images", nargs="+"); p.add_argument("--all", action="store_true")
-    p.add_argument("--grid", action="store_true", help="look at the checkpoint render grids")
+    p.add_argument("--grid", action="store_true", help="rate every rendered checkpoint against the base model")
+    p.add_argument("--strength", type=float, default=1.0)
     p.add_argument("--max-tokens", type=int, default=600); p.set_defaults(fn=cmd_look)
 
     p = sub.add_parser("set", help="Set LoRA type, trigger word, name")

@@ -37,7 +37,7 @@ def start_render(run_dir: Path, state: dict, attempt: int, only: list[str] | Non
         "ai_toolkit": str(config.path(config.load()["ai_toolkit"]["dir"])),
         "out_dir": str(out),
         "width": 1024, "height": 1024, "steps": 8, "guidance_scale": 1.0,
-        "prompts": [{"id": p["id"], "text": p["text"]} for p in prompts_for(state)],
+        "prompts": [{"id": p["id"], "text": p["text"], "plain": p["plain"]} for p in prompts_for(state)],
         "seeds": seeds_for(state),
         "baseline": True,
         "loras": [{"id": c["id"], "path": c["path"], "strengths": strengths} for c in ckpts],
@@ -128,3 +128,65 @@ def grids(run_dir: Path, state: dict, strength: float = 1.0, cell: int = 256) ->
         g.save(path, quality=88)
         paths.append(path)
     return paths
+
+
+RUBRIC = """Image 1 is the training set: the look the LoRA should learn.
+Image 2 shows test renders in two rows. TOP row: the base model WITHOUT the LoRA. BOTTOM row: WITH the LoRA ({ckpt}).
+Each column uses the same prompt and seed in both rows. Columns labelled NO TRIGGER must look the same in both rows.
+Compare the two rows column by column, then answer in exactly this format:
+match: <0-10, how much the BOTTOM row looks like the training set, 0 = no change from the top row>
+prompts: <0-10, how well the BOTTOM row still shows each column's subject>
+artifacts: <none | some | many>
+no_trigger: <same | changed>
+note: <one sentence on what changed>"""
+
+
+def compare_strip(run_dir: Path, state: dict, ckpt: str, strength: float = 1.0, cell: int = 300) -> Path:
+    """Two rows for one checkpoint: base model on top, LoRA below, one column per prompt."""
+    out = render_dir(run_dir)
+    prompts = prompts_for(state)
+    seed = seeds_for(state)[0]
+    font = images._font(16)
+    head = 30
+    g = Image.new("RGB", (cell * len(prompts), head + cell * 2 + 24), (18, 18, 18))
+    dr = ImageDraw.Draw(g)
+    for j, p in enumerate(prompts):
+        label = p["id"].replace("-notrig", "") + (" (NO TRIGGER)" if p["kind"] == "leak" else "")
+        dr.text((j * cell + 6, 6), label, fill=(235, 235, 235), font=font)
+        for i, (row, s) in enumerate((("baseline", 1.0), (ckpt, strength))):
+            f = out / row / f"s{s:.2f}_{p['id']}_{seed}.png"
+            if f.exists():
+                im = Image.open(f).convert("RGB")
+                im.thumbnail((cell - 4, cell - 4))
+                g.paste(im, (j * cell + 2, head + i * cell + 2))
+    dr.text((6, head + cell * 2 + 2), f"top: WITHOUT LoRA    bottom: WITH LoRA {ckpt} at strength {strength}",
+            fill=(160, 200, 255), font=font)
+    path = out / f"compare_{ckpt}_s{strength:.2f}.jpg"
+    g.save(path, quality=90)
+    return path
+
+
+def judge(run_dir: Path, state: dict, sheets: list[Path], strength: float = 1.0,
+          extra_question: str = "") -> list[dict]:
+    """Ask the vision model to rate each checkpoint against the base model, one at a time."""
+    from autopilot import vision
+    out = render_dir(run_dir)
+    ckpts = sorted(p.name for p in out.iterdir() if p.is_dir() and p.name.startswith("step_"))
+    results = []
+    for ck in ckpts:
+        if not any((out / ck).glob(f"s{strength:.2f}_*.png")):
+            continue
+        strip = compare_strip(run_dir, state, ck, strength)
+        q = RUBRIC.format(ckpt=ck) + (f"\nAlso answer briefly: {extra_question}" if extra_question else "")
+        ans = vision.ask([sheets[0], strip], q, max_tokens=220, max_side=2400)
+        row = {"checkpoint": ck, "raw": ans}
+        for key in ("match", "prompts", "artifacts", "no_trigger", "note"):
+            m = __import__("re").search(rf"{key}:\s*(.+)", ans, flags=__import__("re").I)
+            if m:
+                v = m.group(1).strip()
+                if key in ("match", "prompts"):
+                    num = __import__("re").match(r"\d+", v)
+                    v = int(num.group()) if num else v
+                row[key] = v
+        results.append(row)
+    return results

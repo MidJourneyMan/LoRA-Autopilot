@@ -31,6 +31,11 @@ DINO = "facebook/dinov2-base"
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 
 
+def _vec(out):
+    """transformers 5 returns an output object here; older versions a tensor."""
+    return out.pooler_output if hasattr(out, "pooler_output") else out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--job", required=True)
@@ -50,7 +55,7 @@ def main():
         for i in range(0, len(paths), 16):
             ims = [Image.open(p).convert("RGB") for p in paths[i:i + 16]]
             x = sig_proc(images=ims, return_tensors="pt").to(dev)
-            e = sig.get_image_features(pixel_values=x["pixel_values"].half())
+            e = _vec(sig.get_image_features(pixel_values=x["pixel_values"].half()))
             sig_out.append(torch.nn.functional.normalize(e.float(), dim=-1))
             x = dino_proc(images=ims, return_tensors="pt").to(dev)
             e = dino(pixel_values=x["pixel_values"].half()).last_hidden_state[:, 0]
@@ -61,7 +66,7 @@ def main():
     def text_emb(texts):
         x = sig_proc(text=texts, padding="max_length", max_length=64, truncation=True,
                      return_tensors="pt").to(dev)
-        e = sig.get_text_features(input_ids=x["input_ids"])
+        e = _vec(sig.get_text_features(input_ids=x["input_ids"]))
         return torch.nn.functional.normalize(e.float(), dim=-1)
 
     ds = [os.path.join(job["dataset_dir"], f) for f in sorted(os.listdir(job["dataset_dir"]))

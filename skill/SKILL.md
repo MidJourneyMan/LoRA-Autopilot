@@ -126,11 +126,12 @@ Then render every checkpoint on Krea 2 Turbo, plus the base model without the Lo
 render
 wait
 ```
-Then score them and look at the grids:
+Then score them, and have the vision model rate each checkpoint against the base model:
 ```
 score
-look "Which checkpoint shows the training set's look most clearly while still following each prompt? Which rows look overcooked (artifacts, every image looks the same, subjects ignored)? Do the -notrig columns stay like the top row?" --grid
+look "-" --grid
 ```
+`score` measures likeness, prompt-following and leak against the base model. `look --grid` returns, per checkpoint, `match` (0-10, how much of the look shows), `prompts` (0-10, subjects still right), `artifacts`, and `no_trigger` (should be `same`). You can also open the grid images yourself (paths in the `score` result).
 
 ### 8. Decide (step: decide)
 Pick the checkpoint with the best balance: a clear likeness, prompts still followed, little leak. The score is a hint, the grids are the evidence. Later is not always better: once the images start looking alike or ignore the prompt, go back to an earlier checkpoint.

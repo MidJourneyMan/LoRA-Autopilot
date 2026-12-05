@@ -58,8 +58,11 @@ def main():
                 path = os.path.join(folder, f"s{strength:.2f}_{p['id']}_{seed}.png")
                 if os.path.exists(path):
                     continue
+                # the base model never saw the trigger word (it would just print it as
+                # text), so the baseline renders the plain prompt
+                text = p.get("plain", p["text"]) if folder.endswith("baseline") else p["text"]
                 todo.append(GenerateImageConfig(
-                    prompt=p["text"], width=W, height=H, num_inference_steps=steps,
+                    prompt=text, width=W, height=H, num_inference_steps=steps,
                     guidance_scale=cfg_scale, seed=seed, network_multiplier=strength,
                     output_folder=folder, output_ext="png", output_path=path))
         return todo

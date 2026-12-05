@@ -156,7 +156,10 @@ def contact_sheets(files: list[Path], out_dir: Path, cell: int = 320, cols: int 
                 sheet.paste(im, (x + (cw - im.width) // 2, y + (ch - im.height) // 2))
             except Exception:
                 draw.text((x + 10, y + ch // 2), "unreadable", fill=(255, 80, 80), font=font)
-            draw.text((x + 6, y + ch), f"{n}. {p.stem[:28]}", fill=(235, 235, 235), font=font)
+            label = f"{n}. {p.stem}"
+            while len(label) > 4 and draw.textlength(label, font=font) > cw - 10:
+                label = label[:-2]
+            draw.text((x + 6, y + ch), label, fill=(235, 235, 235), font=font)
         path = out_dir / f"{prefix}_{s // per_sheet + 1:02d}.jpg"
         sheet.save(path, quality=88)
         paths.append(path)
