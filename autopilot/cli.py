@@ -136,6 +136,34 @@ def cmd_page(a):
     out({"ok": True, "page": str(live.write(run))})
 
 
+def _plain_status(run, s, nxt) -> str:
+    """One or two sentences that answer "is it done?" for the user."""
+    from pathlib import Path
+    from autopilot import train
+    name = s["lora"].get("name") or "The LoRA"
+    page = run.dir / "report.html"
+    if s.get("stopped_by_user"):
+        return f"{name}: this run was stopped by the user."
+    if nxt is None:
+        pick = s.get("pick") or {}
+        who = " (the guardian finished it while the agent was away)" if "guardian" in (pick.get("why") or "") else ""
+        return (f"Yes, {name} is done{who}. Best checkpoint: step {int(pick['checkpoint'][5:])} at strength "
+                f"{pick.get('strength')}. LoRA file: {pick.get('file')}. Report: {page}") if pick else             f"Yes, {name} is done. Report: {page}"
+    j = s.get("active_job")
+    if j and j.get("kind") == "train":
+        p = train.progress(Path(j["dir"]))
+        if p.get("status") == "running" and p.get("step"):
+            left = p.get("minutes_left")
+            return (f"Not yet. {name} is training: step {p['step']} of {p.get('total_steps')}"
+                    + (f", about {left:.0f} min left" if left else "") + f". After that, testing takes about 40 min. "
+                    f"Live page: {page}")
+        if p.get("status") == "running":
+            return f"Not yet. {name}: training is starting. Live page: {page}"
+    if j and j.get("kind") == "render":
+        return f"Not yet. {name}: training is done; every checkpoint is being tested on Krea 2 Turbo. Live page: {page}"
+    return f"Not yet. {name}: next step is {nxt}. Live page: {page}"
+
+
 def cmd_status(a):
     run = runs.get(a.run)
     if run.state().get("active_job") or "train" in run.state().get("steps_done", []):
@@ -145,7 +173,8 @@ def cmd_status(a):
     nxt = run.next_step()
     from autopilot import live
     live.safe_write(run)
-    out({"ok": True, "run_id": run.id, "page": str(live.page(run)), "run_dir": str(run.dir), "source": s["source"],
+    out({"ok": True, "done": nxt is None, "tell_user": _plain_status(run, s, nxt),
+         "run_id": run.id, "page": str(live.page(run)), "run_dir": str(run.dir), "source": s["source"],
          "lora": s["lora"], "steps_done": s["steps_done"], "next_step": nxt,
          "next_hint": runs.NEXT_HINT.get(nxt, "Run complete."),
          "images_in_dataset": len(images.list_images(run.dataset)),

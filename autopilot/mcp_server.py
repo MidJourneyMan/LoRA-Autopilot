@@ -63,7 +63,8 @@ def start(folder: str, trigger: str = "", name: str = "", type: str = "", note: 
 
 @server.tool()
 def status() -> str:
-    """Where the current run is: LoRA type/trigger/name, steps done, next step and what to do."""
+    """Where the current run is: LoRA type/trigger/name, steps done, next step and what to do.
+    Also answers "is it done?": `tell_user` is a plain answer to give the user as is."""
     return _run("status")
 
 
