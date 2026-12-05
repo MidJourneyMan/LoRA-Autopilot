@@ -1,7 +1,9 @@
 # LoRA Autopilot settings. Paths can be absolute, or relative to this file.
 # Put machine-specific changes in config.local.toml (same keys, not committed).
 
-runs_dir = "runs"
+# Everything the agent writes goes in here (runs, test images, vision model state).
+# Give Perplexity access to this folder only, never to the code.
+workspace = "workspace"
 
 [ai_toolkit]
 dir = "D:/ai-toolkit"

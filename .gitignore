@@ -13,8 +13,8 @@ models/
 *.gguf
 *.ckpt
 
-# Run output (one example run gets added explicitly later)
-runs/
+# Agent workspace: runs, test images, runtime state (one example run gets added explicitly later)
+workspace/
 
 # OS / editor
 .DS_Store
@@ -24,8 +24,8 @@ Thumbs.db
 # Downloaded tools
 vendor/
 
-# Runtime state and local settings
-.state/
+# Local settings
 config.local.toml
 *.egg-info/
 dist/
+

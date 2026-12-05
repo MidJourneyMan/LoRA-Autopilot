@@ -34,14 +34,21 @@ def path(value: str) -> Path:
     return p if p.is_absolute() else (ROOT / p)
 
 
+def workspace() -> Path:
+    """The only folder the agent writes to. The code next to it stays read-only."""
+    d = path(load().get("workspace", "workspace"))
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
 def runs_dir() -> Path:
-    d = path(load().get("runs_dir", "runs"))
+    d = workspace() / "runs"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
 def state_dir() -> Path:
-    """Project-wide runtime state (vision server pid, etc.)."""
-    d = ROOT / ".state"
+    """Runtime state (vision server pid and log)."""
+    d = workspace() / ".state"
     d.mkdir(exist_ok=True)
     return d
