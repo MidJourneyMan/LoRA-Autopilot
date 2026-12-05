@@ -81,7 +81,7 @@ def cmd_start(a):
             fail(f"type must be one of {captions.TYPES}")
     if "trigger" in user:
         user["trigger"] = user["trigger"].lower()
-    run = runs.create(src, note=a.note or "")
+    run = runs.create(src, note=a.note or "", name=user.get("name"), kind=user.get("type"))
     for p in files:
         shutil.copy2(p, run.dataset / p.name)  # originals are never touched
     scan = images.scan(run.dataset)
@@ -199,9 +199,11 @@ def cmd_set(a):
     lora.update(changes)
     run.update(lora=lora)
     run.log("understand", "Set " + ", ".join(f"{k} = {v}" for k, v in changes.items()), a.why or "")
+    if "name" in changes or "type" in changes:
+        run = run.rename_for_lora()  # the folder carries the LoRA name and type
     if all(lora.values()):
         run.mark_done("understand")
-    out({"ok": True, "lora": lora, "next_step": run.next_step()})
+    out({"ok": True, "lora": lora, "run_id": run.id, "run_dir": str(run.dir), "next_step": run.next_step()})
 
 
 def cmd_curate(a):

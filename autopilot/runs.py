@@ -10,6 +10,7 @@ runs/<run_id>/
 
 import json
 import os
+import re
 import time
 from datetime import datetime
 from pathlib import Path
@@ -40,8 +41,18 @@ def _now() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
-def new_run_id() -> str:
-    return datetime.now().strftime("%Y%m%d-%H%M%S")
+def new_run_id(name: str | None = None, kind: str | None = None) -> str:
+    return folder_id(datetime.now().strftime("%Y%m%d-%H%M%S"), name, kind)
+
+
+def folder_id(stamp: str, name: str | None, kind: str | None) -> str:
+    """20261205-074512 + Akane + character -> 20261205-074512_Akane_Character"""
+    return "_".join(x for x in (stamp, slug(name or ""), slug(kind or "").capitalize()) if x)
+
+
+def slug(name: str) -> str:
+    """A LoRA name as a safe folder name: 'Neon Ronin!' -> 'Neon_Ronin'."""
+    return re.sub(r"[^A-Za-z0-9]+", "_", name or "").strip("_")[:40]
 
 
 class Run:
@@ -111,6 +122,35 @@ class Run:
         with open(p, "r", encoding="utf-8") as f:
             return [json.loads(line) for line in f if line.strip()]
 
+    def rename_for_lora(self) -> "Run":
+        """Put the LoRA name and type in the run folder: 20261205-074512_Akane_Character.
+        Only while no job runs. Returns the run under its (possibly new) name; on any problem
+        keeps the old one."""
+        s = self.state()
+        stamp = self.id.split("_", 1)[0]
+        new_id = folder_id(stamp, s["lora"].get("name"), s["lora"].get("type"))
+        if new_id == self.id or s.get("active_job"):
+            return self
+        new_dir = self.dir.parent / new_id
+        if new_dir.exists():
+            return self
+        try:
+            os.rename(self.dir, new_dir)
+        except OSError:
+            return self
+        # fix absolute paths saved in the state
+        text = json.dumps(s, ensure_ascii=False)
+        for old, new in ((str(self.dir), str(new_dir)), (self.dir.as_posix(), new_dir.as_posix())):
+            text = text.replace(json.dumps(old)[1:-1], json.dumps(new)[1:-1])
+        s = json.loads(text)
+        s["run_id"] = new_id
+        run = Run(new_id)
+        run.save_state(s)
+        cur = config.runs_dir() / CURRENT_FILE
+        if cur.exists() and cur.read_text(encoding="utf-8").strip() == self.id:
+            set_current(new_id)
+        return run
+
     def next_step(self) -> str | None:
         done = self.state()["steps_done"]
         for step in STEPS:
@@ -119,8 +159,8 @@ class Run:
         return None
 
 
-def create(source: Path, note: str = "") -> Run:
-    run_id = new_run_id()
+def create(source: Path, note: str = "", name: str | None = None, kind: str | None = None) -> Run:
+    run_id = new_run_id(name, kind)
     d = config.runs_dir() / run_id
     for sub in ("dataset", "removed", "sheets"):
         (d / sub).mkdir(parents=True, exist_ok=True)
