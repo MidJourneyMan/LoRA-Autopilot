@@ -73,7 +73,7 @@ def ensure(run_id: str) -> bool:
         _beat_file().write_text(json.dumps({"pid": None, "run": run_id, "time": time.time()}), encoding="utf-8")
         flags = 0
         if os.name == "nt":
-            flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
+            flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW  # hidden console: children never pop a window
         env = {**config.model_env(), ENV_FLAG: "1"}
         subprocess.Popen([sys.executable, "-m", "autopilot.guard", run_id],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,

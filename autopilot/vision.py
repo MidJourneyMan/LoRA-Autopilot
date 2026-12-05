@@ -144,7 +144,7 @@ def start() -> dict:
         log = open(config.state_dir() / "vision.log", "w", encoding="utf-8")
         flags = 0
         if os.name == "nt":
-            flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
+            flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW  # hidden console: children never pop a window
         proc = subprocess.Popen(
             [str(server), "-m", str(model), "--mmproj", str(mmproj), "-ngl", "999",
              "-c", str(cfg.get("context", 32768)), "-np", "1",

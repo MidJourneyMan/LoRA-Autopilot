@@ -18,7 +18,7 @@ def launch(job_dir: Path, cwd: Path, cmd: list[str]) -> bool:
     (job_dir / "status.json").unlink(missing_ok=True)
     flags = 0
     if os.name == "nt":
-        flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
+        flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW  # hidden console: children never pop a window
     subprocess.Popen([sys.executable, str(RUNNER), str(job_dir), str(cwd), *map(str, cmd)],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
                      creationflags=flags, close_fds=True, env=config.model_env())
