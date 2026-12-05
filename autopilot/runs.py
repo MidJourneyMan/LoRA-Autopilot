@@ -94,6 +94,8 @@ class Run:
 
     # ---------- decision log ----------
     def log(self, step: str, decision: str, why: str = "", source: str = "agent", **extra) -> dict:
+        if os.environ.get("AUTOPILOT_GUARD"):  # the guardian acted, not the agent
+            source = "tool"
         entry = {"time": _now(), "step": step, "decision": decision, "why": why, "source": source}
         entry.update({k: v for k, v in extra.items() if v is not None})
         with open(self.dir / "log.jsonl", "a", encoding="utf-8") as f:

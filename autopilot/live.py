@@ -10,7 +10,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from autopilot import jobs, report, runs, train
+from autopilot import inspector, jobs, report, runs, train
 
 CSS = report.CSS + """
 .bar{height:14px;background:#262a31;border-radius:99px;overflow:hidden;margin:10px 0}
@@ -39,9 +39,13 @@ def write(run: runs.Run, job: dict | None = None) -> Path:
     done = s.get("steps_done", [])
     nxt = run.next_step()
     active = s.get("active_job")
-    refresh = "<meta http-equiv='refresh' content='15'>" if nxt else ""
+    refresh = nxt is not None
+    # reload every 15 s, but never while the user is zooming or has an image open full screen
+    reload_js = ("<script>setInterval(()=>{const b=document.body.dataset;"
+                 "if(!b.busy&&!b.hover&&!document.querySelector('#insp:hover'))location.reload()},15000)</script>"
+                 if refresh else "")
 
-    H = [f"<title>LIVE · {e(s['lora'].get('name') or run.id)}</title>{refresh}<style>{CSS}</style><main>",
+    H = [f"<title>LIVE · {e(s['lora'].get('name') or run.id)}</title><style>{CSS}</style><main>",
          f"<div class='sub'>LoRA Autopilot · live progress · updated {datetime.now():%H:%M:%S}"
          f"{' · refreshes every 15 s' if refresh else ''}</div>",
          f"<h1>{e(s['lora'].get('name') or 'New LoRA')}</h1>"]
@@ -56,11 +60,11 @@ def write(run: runs.Run, job: dict | None = None) -> Path:
         what = "Training" if active["kind"] == "train" else "Test renders"
         if js["status"] == "done":
             H.append(f"<h2>{what} finished at {ended}</h2><div class='card'>Waiting for the agent to take the next step. "
-                     f"If Perplexity has stopped, tell it: <b>continue the {e(s['lora'].get('name') or 'LoRA')} run</b>."
+                     "If the agent stays silent for 15 minutes, the guardian finishes the run on its own."
                      f"<div class='sub'>{e(_gpu())}</div></div>")
         else:
             H.append(f"<h2 style='color:#ff7b9c'>{what} failed at {ended}</h2><div class='card'>The agent will read the error "
-                     f"and retry. If Perplexity has stopped, tell it: <b>continue the {e(s['lora'].get('name') or 'LoRA')} run</b>.</div>")
+                     "and retry. If the agent stays silent for 15 minutes, the guardian retries on its own.</div>")
         if active["kind"] == "train":
             ls = train.losses(Path(active["dir"]))
             if len(ls) > 5:
@@ -102,6 +106,10 @@ def write(run: runs.Run, job: dict | None = None) -> Path:
     else:
         H.append(f"<h2>Now</h2><div class='card'>{e(runs.NEXT_HINT.get(nxt, ''))}<div class='sub'>{e(_gpu())}</div></div>")
 
+    # test images so far: the full inspector
+    if (run.dir / "renders").exists():
+        H.append(inspector.section(run.dir, s, "Test images so far" if nxt in ("evaluate", "train") else "Inspect the results"))
+
     # latest decisions
     log = run.read_log()[-8:]
     H.append("<h2>Latest decisions</h2><div class='log'>")
@@ -110,6 +118,7 @@ def write(run: runs.Run, job: dict | None = None) -> Path:
         H.append(f"<div class='{cls}'><div class='t'><span class='tag'>{e(report.STEP_LABELS.get(en['step'], en['step']))}</span>"
                  f"{e(en['time'][11:16])}</div><div class='d'>{e(en['decision'])}</div><div class='w'>{e(en.get('why'))}</div></div>")
     H.append("</div></main>")
+    H.append(f"<script>{inspector.LIGHTBOX_JS}</script>{reload_js}")
 
     out = run.dir / "live.html"
     tmp = run.dir / "live.html.tmp"

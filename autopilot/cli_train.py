@@ -5,7 +5,7 @@ import shutil
 import time
 from pathlib import Path
 
-from autopilot import evaluate, images, live, recommend, report, runs, train, vision
+from autopilot import evaluate, guard, images, live, recommend, report, runs, train, vision
 
 MAX_ATTEMPTS = 3  # first try + 2 retries
 
@@ -130,6 +130,7 @@ def cmd_train(a):
         _fail("Training did not start (runner did not report in).", **res)
     run.update(active_job={"kind": "train", "dir": res["dir"], "attempt": res["attempt"],
                            "started": time.time()})
+    guard.ensure(run.id)
     run.mark_done("settings")
     run.log("train", f"Started training attempt {res['attempt']}",
             a.why or f"{flat['steps']} steps, batch {flat['batch_size']}, lr {flat['learning_rate']}, rank {flat['rank']}",
@@ -147,9 +148,12 @@ def cmd_wait(a):
         _fail("Nothing is running. Start with: train   or   render")
     d = Path(j["dir"])
     timeout = a.timeout * 60
+    guard.ensure(run.id)
     if j["kind"] == "train":
         r = train.wait(d, timeout, on_checkpoint=a.every_checkpoint, on_poll=lambda: live.safe_write(run))
         r.pop("attempt_dir", None)
+        if r["event"] in ("still_running", "checkpoint_saved"):
+            r["next"] = "Still running. Call wait again right now. Do not end your turn and do not ask the user to come back: you stay until the report is built, however many hours that takes."
         if r["event"] in ("finished", "failed", "stalled"):
             run.update(active_job=None)
             if r["event"] == "finished":
@@ -175,7 +179,7 @@ def cmd_wait(a):
                 p["next"] = "Run: score   then look at the grids (look --grid)"
             return _out({"ok": p["status"] == "done", "event": p["status"], **p})
         if time.time() - t0 > timeout:
-            return _out({"ok": True, "event": "still_running", **p})
+            return _out({"ok": True, "event": "still_running", **p, "next": "Still running. Call wait again right now. Do not end your turn and do not ask the user to come back: you stay until the report is built, however many hours that takes."})
         time.sleep(10)
 
 
@@ -207,6 +211,7 @@ def cmd_render(a):
     res = evaluate.start_render(run.dir, s, attempt, only, strengths)
     run.update(active_job={"kind": "render", "dir": res["job_dir"], "strength": strengths[0],
                            "started": time.time()})
+    guard.ensure(run.id)
     run.log("evaluate", f"Rendering {len(res['checkpoints'])} checkpoints at strength {a.strengths} on Krea 2 Turbo",
             a.why or "Same prompts and seeds for every checkpoint, plus a no-LoRA baseline.",
             source="agent" if a.why else "tool")

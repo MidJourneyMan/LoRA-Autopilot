@@ -6,7 +6,7 @@ import os
 from datetime import datetime
 from pathlib import Path
 
-from autopilot import evaluate, images, train
+from autopilot import evaluate, images, inspector, train
 
 STEP_LABELS = {
     "start": "Start", "understand": "Understand", "curate": "Curate", "caption": "Caption",
@@ -36,7 +36,8 @@ img.full{max-width:100%;border-radius:8px;border:1px solid var(--line)}
 .removed img{width:100%;border-radius:6px}.removed p{font-size:13px;margin:6px 0 0}
 code{background:#20232a;padding:1px 6px;border-radius:4px}
 svg text{fill:var(--mid);font-size:11px}
-"""
+details summary{cursor:pointer;color:var(--mid);margin:10px 0}
+""" + inspector.CSS
 
 
 def _e(x) -> str:
@@ -133,7 +134,9 @@ def build(run) -> Path:
             a = rd / pick["checkpoint"] / f"s{pick['strength']:.2f}_{p['id']}_{seed}.png"
             if b.exists() and a.exists():
                 label = p["text"] + (" (no trigger)" if p["kind"] == "leak" else "")
-                H.append(f"<figure><div class='pair'><img src='{_rel(d, b)}' loading='lazy'><img src='{_rel(d, a)}' loading='lazy'></div>"
+                cb, ca = _e(f"Base model — {label}"), _e(f"{pick['checkpoint']} — {label}")
+                H.append(f"<figure><div class='pair'><img src='{inspector.thumb_for(d, b)}' data-zoom='{_rel(d, b)}' data-group='ba' data-cap='{cb}' loading='lazy'>"
+                         f"<img src='{inspector.thumb_for(d, a)}' data-zoom='{_rel(d, a)}' data-group='ba' data-cap='{ca}' loading='lazy'></div>"
                          f"<figcaption>{_e(label)}</figcaption></figure>")
         H.append("</div>")
 
@@ -158,11 +161,7 @@ def build(run) -> Path:
                      f"<td>{r.get('leak_gain', 0):+.3f}</td><td>{r.get('score', 0):+.3f}</td></tr>")
         H.append("</table></div>")
 
-    grids = sorted(rd.glob("grid_*.jpg")) if rd.exists() else []
-    if grids:
-        H.append("<h2>All checkpoints</h2><p class='sub'>Top row: base model. Each row below: one checkpoint, later steps lower. Each column: one test prompt.</p>")
-        for g in grids:
-            H.append(f"<div class='scroll'><img class='full' src='{_rel(d, g)}' loading='lazy'></div>")
+    H.append(inspector.section(d, s))
 
     # --- training curve
     if adir and adir.exists():
@@ -182,16 +181,20 @@ def build(run) -> Path:
     H.append("<h2>The dataset</h2>")
     src = s.get("source")
     H.append(f"<p class='sub'>From <code>{_e(src)}</code> (left untouched). The agent worked on a copy.</p>")
+    H.append("<p class='sub'>Hover an image to read its caption; click to open it full size.</p>")
+    H.append(inspector.gallery(d, images.list_images(run.dataset)))
     for old in run.sheets.glob("sheet_*.jpg"):
         old.unlink()
+    H.append("<details><summary>Contact sheets (what the vision model saw)</summary>")
     for sh in images.contact_sheets(images.list_images(run.dataset), run.sheets):
-        H.append(f"<div class='scroll'><img class='full' src='{_rel(d, sh)}' loading='lazy'></div>")
+        H.append(f"<div class='scroll'><img class='full' src='{_rel(d, sh)}' data-zoom='{_rel(d, sh)}' data-group='sheets' loading='lazy'></div>")
+    H.append("</details>")
     drops = [e for e in log if e["step"] == "curate" and e.get("image")]
     if drops:
         H.append("<h3>Removed or cropped</h3><div class='removed'>")
         for e in drops:
             img = run.removed / (("precrop_" if e["decision"].startswith("Cropped") else "") + e["image"])
-            pic = f"<img src='{_rel(d, img)}' loading='lazy'>" if img.exists() else ""
+            pic = f"<img src='{_rel(d, img)}' data-zoom='{_rel(d, img)}' data-group='removed' data-cap='{_e(e['why'])}' loading='lazy'>" if img.exists() else ""
             H.append(f"<div class='card'>{pic}<p><b>{_e(e['decision'])}</b><br>{_e(e['why'])}</p></div>")
         H.append("</div>")
     caps = [p for p in images.list_images(run.dataset)][:3]
@@ -215,6 +218,7 @@ def build(run) -> Path:
         H.append(f"<h2>Files</h2><p>LoRA: <code>{_e(_rel(d, pick['file']))}</code><br>Model card: <code>final/MODEL_CARD.md</code></p>")
     H.append("<p class='sub' style='margin-top:40px'>Made by LoRA Autopilot. Decisions by Perplexity Portable Computer (PPLX 27B, local); "
              "vision by Qwen 4 (local); training with AI Toolkit; everything ran on this PC.</p></main>")
+    H.append(f"<script>{inspector.LIGHTBOX_JS}</script>")
 
     out = d / "report.html"
     out.write_text("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"

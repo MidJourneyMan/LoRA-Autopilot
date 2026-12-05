@@ -89,6 +89,9 @@ def cmd_start(a):
 
 def cmd_status(a):
     run = runs.get(a.run)
+    if run.state().get("active_job") or "train" in run.state().get("steps_done", []):
+        from autopilot import guard
+        guard.ensure(run.id)
     s = run.state()
     nxt = run.next_step()
     from autopilot import live
@@ -358,6 +361,14 @@ def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     a = build_parser().parse_args(argv)
+    from autopilot import guard
+    import threading
+
+    def _heartbeat():
+        while True:
+            guard.touch_agent()
+            threading.Event().wait(30)
+    threading.Thread(target=_heartbeat, daemon=True).start()
     try:
         a.fn(a)
     except SystemExit:

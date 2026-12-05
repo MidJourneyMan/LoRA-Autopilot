@@ -21,7 +21,8 @@ Every tool returns one JSON object. Read `ok` first; if it is false, read `error
 2. **Every decision gets logged with a real reason** that names the evidence: image numbers, counts, what you saw. Bad: "dropped a bad image". Good: "Dropped 7: motion blur on the face, sharpness 0.18 of the set median".
 3. **Don't ask the user anything.** If something is unclear, decide, and log the reasoning.
 4. **If you lose track, call `status`.** It says which step is next. If a session restarts, `status` lets you continue the same run.
-5. **Use a made-up trigger word**: 5 to 8 lowercase letters that aren't a real word or name, like `zqvelt` or `mrkvon`. Never use names of real people, brands, studios or existing characters, even if the vision model suggests one.
+5. **Never stop before the report is built.** A run takes hours and one task is meant to cover all of it. While training or rendering runs, keep calling `wait`, as many times as it takes. Never end your turn early, never say the run "can't finish in one session", never ask the user to come back or to say "continue". (A guardian finishes the run if you are cut off, but the decisions are your job.)
+6. **Use a made-up trigger word**: 5 to 8 lowercase letters that aren't a real word or name, like `zqvelt` or `mrkvon`. Never use names of real people, brands, studios or existing characters, even if the vision model suggests one.
 
 ## Workflow
 
@@ -87,7 +88,7 @@ If the user asked for a quick demo or a test, use `recommend(preset="quick")` (a
 `train()`
 
 This stops the vision model, checks GPU memory and starts training in the background. Then call `wait()`. It returns after at most 10 minutes, or earlier when something happens. Read `event`:
-- `still_running`: log nothing, just call `wait()` again. Keep doing this; training takes hours.
+- `still_running`: log nothing, just call `wait()` again, immediately. Keep doing this until it says `finished`; training takes hours and that is expected. Do not stop, summarise or hand back to the user in between.
 - `finished`: go to step 7.
 - `failed` or `stalled`: read `error_kind` and `error_tail`, fix the cause, log why, then `train()` again (at most 3 attempts in total):
   - `out_of_memory`: `tune(key="batch_size", value="1", why="...")`
