@@ -1,6 +1,6 @@
 [project]
 name = "lora-autopilot"
-version = "0.1.0"
+version = "0.3.0"
 description = "Drop in a folder of images, wake up to a trained and tested Krea 2 LoRA. Driven by Perplexity Portable Computer, runs locally."
 requires-python = ">=3.11"
 license = "Apache-2.0"

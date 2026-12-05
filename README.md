@@ -1,0 +1,154 @@
+<p align="center"><img src="assets/logo.svg" width="72" alt=""></p>
+
+# LoRA Autopilot
+
+**Drop in a folder of images. Go to bed. Wake up to a trained, tested Krea 2 LoRA.**
+
+LoRA Autopilot lets the **Perplexity Portable Computer** agent (PPLX 27B, running locally) make
+every decision a person normally makes when training a LoRA, and write each one down with its
+reason. Everything runs on your own PC. No cloud, no uploads.
+
+| Step | What the agent decides |
+|---|---|
+| 1 · Understand | Looks at the whole set: style, character, character + style, or object? Picks a trigger word and a name. |
+| 2 · Curate | Drops duplicates, blurry and off-target images, crops watermarks. Moves them aside, never deletes. |
+| 3 · Caption | Captions every image with a local vision model, then reads and fixes them. |
+| 4 · Settings | Rank, learning rate, steps and batch size for this dataset and this GPU, each with a reason. |
+| 5 · Train | Trains on **Krea 2 Raw** with AI Toolkit. Reads the errors and retries if something fails. |
+| 6 · Test | Renders every checkpoint on **Krea 2 Turbo** next to the base model with the same prompts and seeds, measures likeness, prompt-following and leak, and looks at the images. |
+| 7 · Decide | Picks the best checkpoint, not the last one. |
+| 8 · Report | One HTML page with every decision, every test image (with zoom, wipe and flicker tools) and a model card. |
+
+The same page is live while the run goes (it refreshes every 15 seconds) and becomes the final
+report at the end.
+
+## Built to finish
+
+A run takes hours and a chat agent's turn does not. Three things make sure a run always ends with
+a LoRA and a report:
+
+- **Short tools.** Every tool answers within about 90 seconds. Long work (captioning, judging,
+  waiting for training) comes back in parts, and the agent calls again.
+- **Background jobs.** Training and rendering run as their own processes. They keep going if
+  the agent's turn ends or the MCP server restarts, and training resumes from its last
+  checkpoint if it stops.
+- **The guardian.** If the agent is silent for 15 minutes with work left, a small watcher
+  finishes the run with the same rules: it retries a failed training (smaller batch on
+  out-of-memory, lower learning rate on NaN), renders, scores, picks and writes the report. The
+  report says which decisions it made. The agent can take back control at any time.
+
+You can ask Perplexity **"is it done?"** at any time.
+
+## How it fits together
+
+```
+Perplexity Portable Computer (Local mode, PPLX 27B)
+  └─ skill: lora-autopilot (SKILL.md: the steps, the rules, when to call what)
+  └─ MCP server: autopilot-mcp (29 tools, runs outside the sandbox)
+       └─ autopilot CLI (the same tools from a terminal)
+            ├─ Qwen 4 vision model via llama.cpp: looks, captions, judges test images
+            ├─ AI Toolkit: trains on Krea 2 Raw
+            ├─ Krea 2 Turbo: renders test images per checkpoint
+            ├─ SigLIP 2 + DINOv2: likeness, prompt-following, leak scores
+            └─ guardian: finishes the run if the agent stops
+```
+
+Only one big model is on the GPU at a time next to the agent's own model. The vision model is
+stopped before training starts.
+
+## Requirements
+
+- Windows 11 with an NVIDIA GPU. Developed and tested on an **RTX PRO 6000 (96 GB)**, with
+  Perplexity's local model loaded at the same time (about 45 GB). Training Krea 2 Raw needs about
+  32 GB on top of that at batch 2.
+- [Perplexity Portable Computer](https://www.perplexity.ai/) in Local mode with PPLX 27B downloaded.
+- Python 3.12, Git, and about 150 GB of disk for the models.
+
+## Install
+
+Everything installs inside the project folder: models, tools and runs. Nothing goes elsewhere.
+
+```bash
+git clone <this repo> "LoRA Autopilot"
+cd "LoRA Autopilot"
+
+# 1. LoRA Autopilot itself
+py -3.12 -m venv .venv
+.venv\Scripts\pip install -e .
+
+# 2. AI Toolkit, our own copy, with its own Python environment
+git clone https://github.com/ostris/ai-toolkit vendor/ai-toolkit
+git -C vendor/ai-toolkit checkout 126ac4d
+py -3.12 -m venv vendor/ai-toolkit/venv
+vendor\ai-toolkit\venv\Scripts\pip install torch==2.13.0 torchvision==0.28.0 --index-url https://download.pytorch.org/whl/cu130
+vendor\ai-toolkit\venv\Scripts\pip install -r vendor/ai-toolkit/requirements.txt -c install/aitk-constraints.txt
+vendor\ai-toolkit\venv\Scripts\pip install "git+https://github.com/huggingface/diffusers.git@c943837899b16cbae2f619b8dd4f7bb6f07dd81a"
+
+# 3. llama.cpp (Windows CUDA build, b13002 or newer): unzip so that this file exists
+#    vendor/llama.cpp/llama-server.exe
+#    https://github.com/ggml-org/llama.cpp/releases
+
+# 4. Models, into models/ (accept the Krea 2 license on Hugging Face first)
+.venv\Scripts\pip install -U huggingface_hub
+set HF_HOME=models\hf
+.venv\Scripts\hf download krea/Krea-2-Raw
+.venv\Scripts\hf download krea/Krea-2-Turbo
+.venv\Scripts\hf download Qwen/Qwen3-VL-4B-Instruct
+.venv\Scripts\hf download Qwen/Qwen-Image --include "vae/*"
+.venv\Scripts\hf download google/siglip2-so400m-patch14-384
+.venv\Scripts\hf download facebook/dinov2-base
+.venv\Scripts\hf download ggml-org/Qwen4-35B-A3B-GGUF --local-dir models/qwen4
+```
+
+After that the tools run fully offline. Paths are in [config.toml](config.toml); put
+machine-specific changes in `config.local.toml`.
+
+## Connect it to Perplexity
+
+1. **MCP server.** In Perplexity: Settings → MCP servers → Add server. Command:
+   `<project>\.venv\Scripts\autopilot-mcp.exe`
+2. **Skill.** Build it with `.venv\Scripts\autopilot skill`, then in Perplexity: Plugins → Add
+   custom → Upload plugin or skill, and pick `dist\lora-autopilot-skill.zip`.
+3. Use **Local mode** (PPLX 27B). The skill never asks for a cloud model.
+
+## Use it
+
+In Perplexity:
+
+> Make a LoRA from C:\Users\me\Pictures\Akane
+
+That is all it needs. You can also fix the type, name, trigger word or add a note in your own
+words; the agent keeps what you choose and decides the rest. See
+[docs/HOW_TO_USE.md](docs/HOW_TO_USE.md), or ask Perplexity "how does this work?".
+
+Your original folder is never changed: the agent works on a copy.
+
+## What you get
+
+Each run gets one folder: `workspace/runs/<date>_<name>_<type>/`
+
+| File | What it is |
+|---|---|
+| `final/<name>_<trigger>.safetensors` | The picked LoRA. The trigger word is in the file name. |
+| `final/MODEL_CARD.md` | Trigger word, strength, settings, and why this checkpoint. |
+| `report.html` | Every decision with its reason, every test image, scores and the loss curve. Works offline. |
+| `dataset/` | The images and captions it trained on. |
+| `train/attempt_N/` | Every checkpoint of every training attempt. |
+
+Use the LoRA on **Krea 2 Turbo** and start the prompt with the trigger word.
+
+## Without Perplexity
+
+Every tool is also a command: `.venv\Scripts\autopilot --help`.
+
+## License
+
+The code in this repository is under the [Apache License 2.0](LICENSE).
+
+The Krea 2 model weights are **not** included and are under the **Krea 2 Community License**.
+Read and accept it on the model pages before downloading:
+[krea/Krea-2-Raw](https://huggingface.co/krea/Krea-2-Raw),
+[krea/Krea-2-Turbo](https://huggingface.co/krea/Krea-2-Turbo). LoRAs you train on Krea 2 fall
+under its terms too.
+
+AI Toolkit, llama.cpp, Qwen, SigLIP 2 and DINOv2 are separate projects under their own licenses.
