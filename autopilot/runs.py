@@ -98,6 +98,8 @@ class Run:
         entry.update({k: v for k, v in extra.items() if v is not None})
         with open(self.dir / "log.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        from autopilot import live  # every decision refreshes the live page
+        live.safe_write(self)
         return entry
 
     def read_log(self) -> list:

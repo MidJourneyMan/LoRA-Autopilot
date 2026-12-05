@@ -5,7 +5,7 @@ import shutil
 import time
 from pathlib import Path
 
-from autopilot import evaluate, images, recommend, report, runs, train, vision
+from autopilot import evaluate, images, live, recommend, report, runs, train, vision
 
 MAX_ATTEMPTS = 3  # first try + 2 retries
 
@@ -148,7 +148,7 @@ def cmd_wait(a):
     d = Path(j["dir"])
     timeout = a.timeout * 60
     if j["kind"] == "train":
-        r = train.wait(d, timeout, on_checkpoint=a.every_checkpoint)
+        r = train.wait(d, timeout, on_checkpoint=a.every_checkpoint, on_poll=lambda: live.safe_write(run))
         r.pop("attempt_dir", None)
         if r["event"] in ("finished", "failed", "stalled"):
             run.update(active_job=None)
@@ -164,6 +164,7 @@ def cmd_wait(a):
     # render job
     t0 = time.time()
     while True:
+        live.safe_write(run)
         p = evaluate.render_progress(run.dir)
         if p["status"] in ("done", "failed"):
             run.update(active_job=None)
@@ -185,6 +186,7 @@ def cmd_train_status(a):
         _fail("No training yet.")
     p = train.progress(train.attempt_dir(run.dir, n))
     p.pop("attempt_dir", None)
+    live.safe_write(run)
     _out({"ok": True, "attempt": n, **p})
 
 

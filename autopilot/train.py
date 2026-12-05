@@ -185,12 +185,14 @@ def progress(d: Path) -> dict:
 
 
 def wait(d: Path, timeout_s: int, on_checkpoint: bool = False, poll_s: int = 15,
-         stall_s: int = 900) -> dict:
+         stall_s: int = 900, on_poll=None) -> dict:
     """Block until something worth waking the agent happens: finished, failed,
     stalled, the timeout, or (if asked) a new checkpoint."""
     t0 = time.time()
     start_ckpts = {c["id"] for c in checkpoints(d)}
     while True:
+        if on_poll:
+            on_poll()
         p = progress(d)
         new = [c for c in p["checkpoints"] if c not in start_ckpts]
         if p["status"] == "done":

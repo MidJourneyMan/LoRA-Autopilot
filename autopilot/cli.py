@@ -91,7 +91,9 @@ def cmd_status(a):
     run = runs.get(a.run)
     s = run.state()
     nxt = run.next_step()
-    out({"ok": True, "run_id": run.id, "run_dir": str(run.dir), "source": s["source"],
+    from autopilot import live
+    live.safe_write(run)
+    out({"ok": True, "run_id": run.id, "live_page": str(run.dir / "live.html"), "run_dir": str(run.dir), "source": s["source"],
          "lora": s["lora"], "steps_done": s["steps_done"], "next_step": nxt,
          "next_hint": runs.NEXT_HINT.get(nxt, "Run complete."),
          "images_in_dataset": len(images.list_images(run.dataset)),
