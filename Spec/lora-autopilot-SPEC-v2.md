@@ -24,7 +24,9 @@ Drop in a folder of images. Go to bed. Wake up to a trained Krea 2 LoRA, the bes
 | Skills (SKILL.md) | ✅ Supported, "Skills" tab under Plugins |
 | AI Toolkit install | Found at `D:\ai-toolkit` |
 | Qwen3.5-9B weights | Already on this PC (from the captioner folder) |
-| Qwen 4 35B-A3B | Chosen for captions and image checks. To download and test (released Dec 4) |
+| Qwen 4 35B-A3B (llama.cpp b13002, Q4_K_M) | ✅ Runs locally, about 23 GB VRAM. Caption: 2.7 s per image. Looked at 8 images at once and correctly said "style LoRA, retro OVA anime" in 11 s |
+| Krea 2 Raw test training (AI Toolkit, from a script) | ✅ 30 steps in 3 min, peak 70 GB VRAM with PPLX 27B also loaded |
+| Krea 2 Turbo render with a LoRA (our script, AI Toolkit model code, no ComfyUI) | ✅ 22 s load, about 6 s per image, 26 GB VRAM. Real LoRA effect confirmed |
 
 ## 3. How it works
 
