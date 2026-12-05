@@ -20,3 +20,6 @@ runs/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Downloaded tools
+vendor/
