@@ -92,9 +92,16 @@ def cmd_prompts(a):
 
 # ---------------------------------------------------------------- training
 
+def _refuse_if_stopped(s: dict):
+    if s.get("stopped_by_user"):
+        _fail("The user stopped this run. Do not restart or continue it. End your turn and tell the user "
+              "it is stopped.")
+
+
 def cmd_train(a):
     run = runs.get(a.run)
     s = run.state()
+    _refuse_if_stopped(s)
     lora = s["lora"]
     if not all(lora.values()):
         _fail("Set type, trigger and name first.")
@@ -143,6 +150,7 @@ def cmd_train(a):
 
 def cmd_wait(a):
     run = runs.get(a.run)
+    _refuse_if_stopped(run.state())
     j = run.state().get("active_job")
     if not j:
         _fail("Nothing is running. Start with: train   or   render")
@@ -199,6 +207,7 @@ def cmd_train_status(a):
 def cmd_render(a):
     run = runs.get(a.run)
     s = run.state()
+    _refuse_if_stopped(s)
     attempt = s.get("trained_attempt") or train.latest_attempt(run.dir)
     if not attempt:
         _fail("Nothing trained yet.")
