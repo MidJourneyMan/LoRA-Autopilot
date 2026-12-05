@@ -13,6 +13,31 @@ ALIASES = {"character+style": "hybrid", "character + style": "hybrid", "style+ch
            "character and style": "hybrid", "characterstyle": "hybrid"}
 
 
+# Character-like types learn the face, hair and body from the images: captions must not name them.
+IDENTITY_TYPES = ("character", "hybrid")
+_COLORS = (r"black|blonde?|brown|brunette|red|ginger|auburn|white|silver|gr[ae]y|blue|green|pink|purple|"
+           r"violet|golden|gold|amber|hazel|dark|light|long|short|shoulder-length|straight|wavy|curly")
+TRAITS = re.compile(rf"\b(?:(?:{_COLORS})[- ](?:hair(?:ed)?|eyes?|bangs|ponytail|braids?)|"
+                    rf"(?:pale|fair|tan(?:ned)?|dark|light|olive) skin|freckles|eye colou?r|hair colou?r)\b", re.I)
+NOTE_TRAITS = re.compile(r"\b(?:hair|hairstyle|eyes?|eye colou?r|skin|face shape|body type|ethnicity|freckles)\b", re.I)
+
+
+def find_traits(text: str, lora_type) -> str | None:
+    if lora_type not in IDENTITY_TYPES:
+        return None
+    m = TRAITS.search(text or "")
+    return m.group(0) if m else None
+
+
+def trait_problems(folder: Path, lora_type) -> list[dict]:
+    out = []
+    for it in read_all(folder):
+        hit = find_traits(it["caption"], lora_type)
+        if hit:
+            out.append({"file": it["file"], "found": hit})
+    return out
+
+
 def label(t) -> str:
     """How a type reads to people: 'hybrid' -> 'character + style'."""
     return "character + style" if t == "hybrid" else (t or "")

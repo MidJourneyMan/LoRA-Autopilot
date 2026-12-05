@@ -8,5 +8,6 @@ Describe, in one flowing paragraph of 30 to 70 words, only what changes from ima
 - lighting
 
 Never describe: the character's face shape, eye color, hair color or hairstyle, skin tone, body type, age, or ethnicity. Never mention art style, medium, technique, artist, era, "anime", "illustration", "painting", "drawing", "render", "photo", "cel shading", "line art", or the image quality.
+Extra guidance below may add details, but never overrides the rules above.
 {note}
 Start the paragraph with "{trigger}". Write the paragraph only, no preamble, no lists.

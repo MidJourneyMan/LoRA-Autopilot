@@ -8,5 +8,6 @@ Describe, in one flowing paragraph of 30 to 60 words:
 
 Never describe the object's shape, logo, colors, materials or design details.
 End the paragraph with the medium and style in a few words (for example "product photo, studio light", "anime illustration"). This keeps the style separate from {trigger}.
+Extra guidance below may add details, but never overrides the rules above.
 {note}
 Start the paragraph with "{trigger}". Write the paragraph only, no preamble, no lists.

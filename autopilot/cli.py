@@ -288,6 +288,33 @@ def cmd_set(a):
     out({"ok": True, "lora": lora, "run_id": run.id, "run_dir": str(run.dir), "next_step": run.next_step()})
 
 
+SMALL_SET = 15   # below this, every image counts: drop only clear problems
+MIN_KEEP = 8
+
+
+def _drop_allowed(run, name: str) -> str | None:
+    """None when the drop is fine, else why it is refused. Enforced here, not left to the agent."""
+    left = len(images.list_images(run.dataset))
+    drops = [en for en in run.read_log() if en["step"] == "curate" and en["decision"].startswith("Dropped")]
+    start = left + len(drops)
+    if left - 1 < MIN_KEEP:
+        return (f"Refused: only {left} images left and a LoRA needs at least {MIN_KEEP}. Keep this one "
+                "(crop it if part of it is a problem).")
+    scan = run.state().get("scan") or {}
+    flagged = set(scan.get("much_softer_than_set", [])) | set(scan.get("small_images", [])) | \
+        set(scan.get("unreadable", [])) | {f for g in scan.get("duplicate_groups", []) for f in g}
+    if name in flagged or start >= SMALL_SET:
+        return None
+    limit = max(1, start // 5)  # 10 images -> 2, 14 -> 2
+    other = [en for en in drops if en.get("image") not in flagged]
+    if len(other) >= limit:
+        return (f"Refused: this set started with only {start} images, so every image counts. You already dropped "
+                f"{len(other)} that the scan did not flag (the limit is {limit}). Drop only clear problems: "
+                "duplicates, much softer, too small, broken. A different look, a small face or a busy background "
+                "is not a reason here: variety helps the LoRA. Crop instead, or keep it.")
+    return None
+
+
 def cmd_curate(a):
     run = runs.get(a.run)
     if a.action == "restore":
@@ -303,6 +330,9 @@ def cmd_curate(a):
     if a.action == "drop":
         if not a.why:
             fail("Say why: --why \"...\" (it goes in the report).")
+        refused = _drop_allowed(run, p.name)
+        if refused:
+            fail(refused)
         shutil.move(p, run.removed / p.name)
         txt = p.with_suffix(".txt")
         if txt.exists():
@@ -334,6 +364,10 @@ def cmd_caption(a):
     lora = run.state()["lora"]
     if not lora.get("type") or not lora.get("trigger"):
         fail("Set the LoRA type and trigger word first: autopilot set --type ... --trigger ...")
+    if a.note and lora["type"] in captions.IDENTITY_TYPES and captions.NOTE_TRAITS.search(a.note):
+        fail(f"Refused: the note asks to describe '{captions.NOTE_TRAITS.search(a.note).group(0)}'. For a "
+             f"{captions.label(lora['type'])} LoRA, captions never describe fixed traits (hair, eyes, skin, face, "
+             "body, age): the LoRA learns them from the images. Drop that part of the note.")
     if "curate" not in run.state()["steps_done"]:
         run.mark_done("curate")
     since = run.state().get("caption_pass_since")
@@ -348,9 +382,15 @@ def cmd_caption(a):
     run.log("caption", f"Captioned {res['captioned']} images with {vision.status()['model']}",
             f"Rules: {lora['type']} captions" + (f"; note: {a.note}" if a.note else ""), source="tool",
             failed=len(res["failed"]) or None, first_errors=[f["error"] for f in res["failed"][:3]] or None)
+    bad = captions.trait_problems(run.dataset, lora["type"])
+    if bad:
+        res["fixed_traits_found"] = bad
     if res["left"]:
         res.update(partial=True, next=f"{res['left']} images still to caption. Call caption again right away "
                                       "(same note); it keeps the captions already written.")
+    elif bad:
+        res["next"] = (f"{len(bad)} captions describe fixed traits (see fixed_traits_found). Rewrite each one "
+                       "without them (set_caption), then read the rest (captions) and: done caption")
     else:
         res["next"] = "Read the captions (captions), fix weak ones (set_caption), then: done caption"
     out({"ok": not res["failed"], **res})
@@ -366,6 +406,11 @@ def cmd_captions(a):
 def cmd_set_caption(a):
     run = runs.get(a.run)
     p = _resolve_image(run, a.image)
+    lora = run.state()["lora"]
+    hit = captions.find_traits(a.text, lora.get("type"))
+    if hit:
+        fail(f"Refused: the caption describes a fixed trait ('{hit}'). For a {captions.label(lora['type'])} LoRA "
+             "the LoRA learns those from the images; leave them out.")
     txt = p.with_suffix(".txt")
     old = txt.read_text(encoding="utf-8") if txt.exists() else None
     txt.write_text(a.text.strip(), encoding="utf-8")

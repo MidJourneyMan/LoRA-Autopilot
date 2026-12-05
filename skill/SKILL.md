@@ -68,7 +68,7 @@ Crop instead of dropping when the problem is at the edge (watermark in a corner,
 
 Note: the numbers and names printed under the thumbnails are labels of the contact sheet, not part of the images.
 
-Keep at least 8 images. With fewer than 15, drop only clear problems. When you are done:
+Keep at least 8 images. With fewer than 15, drop only clear problems (the tool refuses more than a few drops the scan did not flag; crop instead). For a character, a different look or a small face is not a problem: variety helps. When you are done:
 
 `done(step="curate", why="Dropped 2 of 20 (one duplicate, one blurry); 18 left, varied enough in subject and framing.")`
 
