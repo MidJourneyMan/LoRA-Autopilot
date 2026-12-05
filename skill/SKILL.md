@@ -89,9 +89,17 @@ When the captions are good: `done(step="caption", why="33 captions checked; rewr
 ### 5. Settings (step: settings)
 `recommend()`
 
-Every setting comes with a reason. Accept them unless you have a specific reason from what you saw in the data. For example, for a set of 12 very similar images you might lower the steps. Change one value at a time, always with a reason:
+Every setting comes with a reason. Accept them unless you have a specific reason from what you saw in the data. Small sets already get more steps: do not lower them, the best checkpoint is picked from the tests anyway.
 
-`tune(key="steps", value="1800", why="Only 14 images and they are very uniform; 2300 steps would likely memorise them.")`
+**Decide `flip` by looking** (character, hybrid and object; a style has it on already). Ask:
+
+`look(question="Is anything one-sided in these images: hair parted or swept to one side, a scar, a mark or tattoo on one side, a logo, writing, an asymmetric outfit? Answer yes or no for each image, then one line overall.")`
+
+If nothing is one-sided, turn mirrored copies on, with what you saw:
+
+`tune(key="flip", value="true", why="Checked all 10: symmetric outfit, straight bangs, no text or logo, so mirrored copies are safe and double the variety.")`
+
+Otherwise leave it off and log why. Change one value at a time, always with a reason.
 
 If the user asked for a quick demo or a test, use `recommend(preset="quick")` (about 30 minutes of training).
 

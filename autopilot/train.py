@@ -50,6 +50,8 @@ def _name_of(d: Path) -> str:
         return LORA_NAME
 
 
+from autopilot.recommend import MULTI_RES  # noqa: E402
+
 def build_job(dataset: Path, out: Path, s: dict, trigger: str, name: str | None = None) -> dict:
     """AI Toolkit job config from flat settings."""
     jn = job_name(name, trigger)
@@ -70,7 +72,8 @@ def build_job(dataset: Path, out: Path, s: dict, trigger: str, name: str | None 
                     "caption_ext": "txt",
                     "caption_dropout_rate": s["caption_dropout"],
                     "cache_latents_to_disk": True,
-                    "resolution": [s["resolution"]],
+                    "resolution": ([*MULTI_RES, s["resolution"]] if s.get("multi_res") else [s["resolution"]]),
+                    "flip_x": bool(s.get("flip", False)),
                 }],
                 "train": {
                     "batch_size": s["batch_size"],
