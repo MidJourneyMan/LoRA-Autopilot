@@ -15,7 +15,9 @@ Every command prints one JSON object. Read `ok` first; if it is false, read `err
 & "{AUTOPILOT_EXE}" <command> [options]
 ```
 
-Always pass text arguments in double quotes. Run one command at a time and read its result before the next.
+Always pass text arguments in double quotes.
+
+**Run one command at a time, in the foreground, and wait for its result before the next.** Never run an autopilot command in the background and never run two at once: they share one GPU, and parallel commands can overload it. Some commands take minutes (`look`, `caption`); that is normal, just wait.
 
 ## Golden rules
 
