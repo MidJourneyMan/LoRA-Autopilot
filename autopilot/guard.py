@@ -1,7 +1,8 @@
 """The guardian: makes sure a run always finishes, even if the agent stops.
 
 Started (detached) by `train`, `render`, `wait` and `status`; one per machine. It
-does nothing while the agent is active. If the agent has been silent for GRACE
+follows whichever run is using the GPU and, when that run is finished, starts the next
+run in the training queue (see queue.py). It does nothing while the agent is active. If the agent has been silent for GRACE
 seconds while work remains, it carries the run to the end with the same commands
 the agent would use: record the finished job, retry a failed training (same rules
 as the skill), render, score, judge, pick the best-scoring checkpoint, build the
@@ -66,9 +67,8 @@ def alive() -> dict | None:
 def ensure(run_id: str) -> bool:
     """Start a guardian for this run unless one is already alive. Never raises."""
     try:
-        b = alive()
-        if b and b.get("run") == run_id:
-            return False
+        if alive():
+            return False  # one guardian follows every run, whichever started it
         _beat_file().parent.mkdir(parents=True, exist_ok=True)
         _beat_file().write_text(json.dumps({"pid": None, "run": run_id, "time": time.time()}), encoding="utf-8")
         from autopilot import jobs
@@ -98,6 +98,28 @@ class Guardian:
         self.run = runs.Run(run_id)
         self.announced = False
         self.last_err = None
+
+    def cli(self, *args: str, timeout: int = 3600) -> dict:
+        return _cli("--run", self.run.id, *args, timeout=timeout)
+
+    def next_target(self):
+        """The run to look after: the one using the GPU, else the first released run in the queue
+        (its training is started here). None when there is nothing left to do."""
+        from autopilot import queue
+        o = queue.owner()
+        if o:
+            return o
+        for head in queue.released():
+            r = _cli("--run", head.id, "train", "--from-queue",
+                     "--why", "The GPU is free and this run is first in the training queue.", timeout=300)
+            if r.get("ok"):
+                return queue.owner() or head
+            err = r.get("error", "")
+            if "GPU memory" in err or "in use" in err:
+                return head  # busy for now: try again on the next round
+            head.update(queued=None)
+            head.log("train", "Left the training queue: training could not start", err[:500], source="tool")
+        return None
 
     def beat(self):
         _beat_file().write_text(json.dumps({"pid": os.getpid(), "run": self.run.id, "time": time.time()}),
@@ -131,7 +153,7 @@ class Guardian:
         self.take_over()
 
         if j:  # a job ended and nobody collected it: let `wait` record it exactly as for the agent
-            r = _cli("wait", "--timeout", "1")
+            r = self.cli("wait", "--timeout", "1")
             if r.get("event") in ("failed", "stalled"):
                 self.retry_training(r)
             return True
@@ -143,13 +165,13 @@ class Guardian:
         if "evaluate" not in done:
             from autopilot import evaluate
             if evaluate.render_progress(self.run.dir).get("status") != "done":
-                _cli("render", "--why", "Guardian: render every checkpoint and the base model with the fixed prompts.")
+                self.cli("render", "--why", "Guardian: render every checkpoint and the base model with the fixed prompts.")
                 return True
-            sc = _cli("score")
+            sc = self.cli("score")
             if not sc.get("ok"):
                 self.note("Scoring failed", sc.get("error", "")[:500])
-            _cli("look", "-", "--grid")  # vision ratings for the report; not required
-            _cli("vision", "stop")
+            self.cli("look", "-", "--grid")  # vision ratings for the report; not required
+            self.cli("vision", "stop")
             return True
 
         if "decide" not in done:
@@ -177,11 +199,11 @@ class Guardian:
                 self.note("Training failed three times", f"Last error: {err}. Building the report to explain it.")
             return
         if err == "out_of_memory" and flat.get("batch_size", 1) > 1:
-            _cli("tune", "batch_size", "1", "--why", "Guardian: the last attempt ran out of GPU memory.")
+            self.cli("tune", "batch_size", "1", "--why", "Guardian: the last attempt ran out of GPU memory.")
         elif err == "nan_loss":
-            _cli("tune", "learning_rate", str(flat["learning_rate"] / 2),
+            self.cli("tune", "learning_rate", str(flat["learning_rate"] / 2),
                  "--why", "Guardian: the loss became NaN, so the learning rate is halved.")
-        _cli("train", "--why", f"Guardian: attempt {n} ended with '{err}'; retrying (attempt {n + 1} of 3).")
+        self.cli("train", "--why", f"Guardian: attempt {n} ended with '{err}'; retrying (attempt {n + 1} of 3).")
 
     def pick(self):
         s = self.run.state()
@@ -198,7 +220,7 @@ class Guardian:
                    f"likeness gain {c.get('likeness_gain', 0):+.3f} over the base model, prompt-following change "
                    f"{c.get('adherence_change', 0):+.3f}, leak without the trigger {c.get('leak_gain', 0):+.3f}.")
         if best:
-            _cli("pick", best, "--strength", "1.0", "--why", why)
+            self.cli("pick", best, "--strength", "1.0", "--why", why)
         else:
             self.run.mark_done("decide")
 
@@ -211,16 +233,26 @@ class Guardian:
             + (f"The guardian picked {pk['checkpoint'].replace('step_', 'step ')} because it had the best balance "
                f"of likeness and prompt-following in the tests. " if pk else "")
             + f"Use it with the trigger word '{lora.get('trigger')}' at strength {pk.get('strength', 1.0)}.")
-        _cli("report", "--summary", summary)
+        self.cli("report", "--summary", summary)
 
     def loop(self):
         while True:
+            try:
+                target = self.next_target()
+            except Exception:
+                target = self.run
+            if target is None:
+                break
+            if target.id != self.run.id:
+                self.run, self.announced, self.last_err = target, False, None
             self.beat()
             try:
-                _cli("--run", self.run.id, "page", timeout=60)
+                self.cli("page", timeout=60)
                 if not self.step():
-                    _cli("--run", self.run.id, "page", timeout=60)
-                    break
+                    self.cli("page", timeout=60)
+                    from autopilot import queue
+                    if queue.finished(self.run.state()):
+                        continue  # this run is done: look for the next one right away
             except Exception as e:
                 msg = f"{type(e).__name__}: {e}"
                 if msg != self.last_err:  # log each new problem once, keep trying

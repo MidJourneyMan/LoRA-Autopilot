@@ -101,6 +101,11 @@ Change one value at a time, always with a reason.
 
 If the user asked for a quick demo or a test, use `recommend(preset="quick")` (about 30 minutes of training).
 
+### Several folders at once
+When the user gives several folders, each one is its own run with its own type, trigger and settings (follow what the user said for each). Prepare them one by one: `start` the folder, then steps 2 to 5. Finish with `train(later=true)` for every folder except the last, and plain `train()` for the last one. Do all the preparing first: the vision model cannot run while a training is using the GPU. Then they train one after another, and the guardian tests each one, picks its best checkpoint and writes its report. Tell the user the order (`queue` in the train result) and end your turn. If the user asks "is it done?", `status` covers the whole queue.
+
+If `train()` answers `queued: true` for a single folder, another run is using the GPU: tell the user it is in line and end your turn.
+
 ### 6. Train (step: train)
 `train()`
 

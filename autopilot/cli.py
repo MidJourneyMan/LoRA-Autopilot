@@ -152,6 +152,14 @@ def _plain_status(run, s, nxt) -> str:
         who = " (the guardian finished it while the agent was away)" if "guardian" in (pick.get("why") or "") else ""
         return (f"Yes, {name} is done{who}. Best checkpoint: step {int(pick['checkpoint'][5:])} at strength "
                 f"{pick.get('strength')}. LoRA file: {pick.get('file')}. Report: {page}") if pick else             f"Yes, {name} is done. Report: {page}"
+    if s.get("queued"):
+        from autopilot import queue
+        ids = [r.id for r in queue.waiting()]
+        pos = ids.index(run.id) + 1 if run.id in ids else "?"
+        o = queue.owner()
+        return (f"Not yet. {name} is waiting in the training queue (number {pos})"
+                + (f"; it starts when {o.state()['lora'].get('name')} is finished." if o else ".")
+                + f" Page: {page}")
     j = s.get("active_job")
     if j and j.get("kind") == "train":
         p = train.progress(Path(j["dir"]))
@@ -176,13 +184,16 @@ def cmd_status(a):
     nxt = run.next_step()
     from autopilot import live
     live.safe_write(run)
+    from autopilot import queue as _queue
+    others = _queue.describe(exclude=run.id)
     if nxt is None or s.get("halted") or s.get("stopped_by_user"):
         # nothing is going: a short answer, so a new request goes straight to start
-        out({"ok": True, "run_going": False,
+        out({"ok": True, "run_going": bool(others), **({"queue": others} if others else {}),
              "next": "No run is going. If the user asked to make a LoRA, call start with their folder now. "
                      "Do not ask the user first and do not report an old run instead.",
              "last_run": {"id": run.id, "result": _plain_status(run, s, nxt), "page": str(live.page(run))}})
-    out({"ok": True, "run_going": True, "done": False, "tell_user": _plain_status(run, s, nxt),
+    out({"ok": True, "run_going": True, "done": False,
+         "tell_user": _plain_status(run, s, nxt) + ("" if not others else " Also: " + "; ".join(others) + "."),
          "run_id": run.id, "page": str(live.page(run)), "run_dir": str(run.dir), "source": s["source"],
          "lora": s["lora"], "steps_done": s["steps_done"], "next_step": nxt,
          "next_hint": runs.NEXT_HINT.get(nxt, "Run complete."),

@@ -188,10 +188,12 @@ def tune(key: str, value: str, why: str) -> str:
 
 
 @server.tool()
-def train(why: str = "") -> str:
+def train(why: str = "", later: bool = False) -> str:
     """Start training in the background (stops the vision model and checks GPU memory first).
-    Then call `wait`."""
-    return _run("train", *_opt("--why", why))
+    Then call `wait`. If another run is using the GPU, this run joins the training queue instead.
+    Several folders: prepare each one up to settings and call train(later=true), then call train()
+    for the LAST one: they all train one after another."""
+    return _run("train", *_opt("--why", why), *_opt("--later", later))
 
 
 @server.tool()

@@ -1,11 +1,14 @@
 """Commands for the second half of a run: settings, training, testing, picking, report."""
 
+import sys
+import subprocess
+import argparse
 import re
 import shutil
 import time
 from pathlib import Path
 
-from autopilot import evaluate, guard, images, live, recommend, report, runs, train, vision
+from autopilot import config, evaluate, guard, images, live, recommend, report, runs, train, vision
 
 MAX_ATTEMPTS = 3  # first try + 2 retries
 
@@ -126,6 +129,47 @@ def cmd_train(a):
     if caps:
         _fail(f"{len(caps)} images have no caption. Run: caption")
 
+    # the queue: one run on the GPU at a time (a retry of this run's own training skips it)
+    from autopilot import queue
+    name = lora["name"]
+    if not a.from_queue and not attempts:
+        if a.later:
+            pos = queue.enqueue(run, held=True)
+            run.mark_done("settings")
+            run.log("train", f"In the training queue (number {pos})",
+                    "More folders are being prepared; training starts when the last one is ready.", source="tool")
+            _out({"ok": True, "queued": True, "position": pos,
+                  "next": "Prepare the next folder: start(folder=...) and its steps up to settings. For the LAST "
+                          "folder call train() without later: then every queued run trains, one after another."})
+        o = queue.owner(exclude=run.id)
+        ahead = [r for r in queue.waiting() if r.id != run.id]
+        if o or ahead:
+            pos = queue.enqueue(run, held=False)
+            queue.release_all()
+            run.mark_done("settings")
+            run.log("train", f"In the training queue (number {pos})",
+                    f"Another run is using the GPU ({o.state()['lora'].get('name')})." if o else
+                    "Runs queued earlier train first.", source="tool")
+            started = None
+            if not o:  # the GPU is free: start the first in line now
+                head = queue.released()[0]
+                r = subprocess.run([sys.executable, "-m", "autopilot", "--run", head.id, "train", "--from-queue",
+                                    "--why", "The GPU is free and this run is first in the training queue."],
+                                   capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                   cwd=str(config.ROOT), timeout=110)
+                started = head.state()["lora"].get("name") if '"ok": true' in r.stdout else None
+            guard.ensure(run.id)
+            _out({"ok": True, "queued": True, "position": pos, "now_training": started,
+                  "queue": queue.describe(),
+                  "next": "Every queued run trains one after another; the guardian tests each, picks the best "
+                          "checkpoint and writes its report. Tell the user the queue (the `queue` list) and that "
+                          "they can ask 'is it done?' any time. You can end your turn now."})
+    if a.from_queue:
+        o = queue.owner(exclude=run.id)
+        if o:
+            _fail(f"The GPU is in use by {o.id}; this run stays in the queue.")
+        run.update(queued=None)
+
     # guardrail 1: the vision model must not share the GPU with training
     stopped = None
     if vision.status()["state"] != "down":
@@ -159,6 +203,11 @@ def cmd_wait(a):
     run = runs.get(a.run)
     _refuse_if_stopped(run.state())
     j = run.state().get("active_job")
+    if not j and run.state().get("queued"):
+        from autopilot import queue
+        return _out({"ok": True, "event": "queued", "queue": queue.describe(),
+                     "next": "This run waits in the training queue and starts on its own. Nothing to wait for: tell "
+                             "the user the queue and end your turn."})
     if not j:
         _fail("Nothing is running. Start with: train   or   render")
     d = Path(j["dir"])
@@ -307,7 +356,9 @@ def register(sub):
     p.set_defaults(fn=cmd_prompts)
 
     p = sub.add_parser("train", help="Start training in the background")
-    p.add_argument("--why"); p.add_argument("--force", action="store_true"); p.set_defaults(fn=cmd_train)
+    p.add_argument("--why"); p.add_argument("--force", action="store_true")
+    p.add_argument("--later", action="store_true", help="queue it, but wait until the last folder is prepared")
+    p.add_argument("--from-queue", action="store_true", help=argparse.SUPPRESS); p.set_defaults(fn=cmd_train)
 
     p = sub.add_parser("wait", help="Wait for training or rendering")
     p.add_argument("--timeout", type=int, default=20, help="minutes (default 20)")

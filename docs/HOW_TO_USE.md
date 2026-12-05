@@ -36,6 +36,16 @@ Example:
 | **character + style** (hybrid) | The character AND the look of the images. | You want the character exactly as drawn in your images. Say "character + style" or "keep the style". |
 | **object** | One product, prop or vehicle. | The same object is in every image. |
 
+## Several folders at once
+
+> Make LoRAs from C:\Pictures\Akane (character) and C:\Pictures\Desert (style).
+
+Each folder becomes its own LoRA, with its own type, name and trigger. The agent prepares all
+of them first (a few minutes each), then they train one after another overnight. Every one
+gets its own report. Asking "is it done?" lists them all.
+
+If you start a new folder while another one is training, it waits in line and starts on its own.
+
 ## Speed
 
 - **Full** (default): the best result, takes a few hours.

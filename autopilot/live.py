@@ -45,6 +45,15 @@ def now_card(run: runs.Run, s: dict) -> str:
     g = f"<div class='results-summary'>{_e(gpu())}</div>"
     H = ["<h2>Now</h2>"]
     js = jobs.status(Path(active["dir"])) if active else {}
+    if s.get("queued") and not active:
+        from autopilot import queue
+        lines = queue.describe(exclude=run.id)
+        held = s["queued"].get("held")
+        H.append("<div class='card'><b>Waiting in the training queue.</b> "
+                 + ("More folders are still being prepared; training starts once they are ready. " if held else
+                    "Training starts on its own when the GPU is free. ")
+                 + ("<br>" + "<br>".join(_e(x) for x in lines) if lines else "") + "</div>")
+        return "".join(H) + g
     if active and js.get("status") in ("done", "failed"):
         ended = datetime.fromtimestamp(js.get("ended", time.time())).strftime("%H:%M")
         what = "Training" if active["kind"] == "train" else "Test renders"
