@@ -1,0 +1,250 @@
+"""LoRA Autopilot as a local MCP server for Perplexity Portable Computer (Local mode).
+
+Why MCP and not shell commands: Perplexity's sandbox blocks heavy programs like
+AI Toolkit from loading, while local MCP servers run outside the sandbox with
+the user's normal permissions. Each tool runs the same `autopilot` command the
+CLI exposes and returns its JSON, so the CLI and MCP behave identically.
+
+Register in Perplexity: Settings > MCP servers > Add server
+    command:  <project>\\.venv\\Scripts\\autopilot-mcp.exe
+"""
+
+import json
+import subprocess
+import sys
+
+from mcp.server.mcpserver import MCPServer
+
+INSTRUCTIONS = (
+    "Tools to turn a folder of images into a trained, tested Krea 2 LoRA on this PC. "
+    "Follow the lora-autopilot skill. Call one tool at a time and read its JSON result "
+    "(check 'ok' first) before the next call. Long jobs (training, rendering) run in the "
+    "background: start them, then call `wait` repeatedly."
+)
+
+server = MCPServer(name="lora-autopilot", instructions=INSTRUCTIONS, version="0.2.0")
+
+
+def _run(*args: str, timeout: int = 1800) -> str:
+    """Run one autopilot command and return its JSON text."""
+    cmd = [sys.executable, "-m", "autopilot", *[str(a) for a in args if a is not None]]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return json.dumps({"ok": False, "error": f"Timed out after {timeout // 60} minutes."})
+    out = r.stdout.strip()
+    if out:
+        return out
+    return json.dumps({"ok": False, "error": (r.stderr or "no output").strip()[-1500:]})
+
+
+def _opt(flag: str, value) -> list[str]:
+    if value is None or value == "" or value is False:
+        return []
+    if value is True:
+        return [flag]
+    return [flag, str(value)]
+
+
+# ------------------------------------------------------------------ run + dataset
+
+@server.tool()
+def start(folder: str, note: str = "") -> str:
+    """Start a new run from a folder of images. Makes a working copy (the original folder is never
+    changed), scans it and builds contact sheets. Returns the run id and a scan summary."""
+    return _run("start", folder, *_opt("--note", note))
+
+
+@server.tool()
+def status() -> str:
+    """Where the current run is: LoRA type/trigger/name, steps done, next step and what to do."""
+    return _run("status")
+
+
+@server.tool()
+def scan(details: bool = False) -> str:
+    """Image sizes, aspect ratios, sharpness and duplicate groups of the working dataset."""
+    return _run("scan", *_opt("--details", details))
+
+
+@server.tool()
+def contact_sheet() -> str:
+    """Rebuild the numbered contact sheets of the working dataset; returns their paths."""
+    return _run("contact-sheet")
+
+
+@server.tool()
+def look(question: str, images: list[str] | None = None, all_images: bool = False) -> str:
+    """Ask the local vision model (Qwen 4) a question. By default it sees the contact sheets of the
+    whole set. `images` = file names or contact-sheet numbers to look at closely (max 16).
+    `all_images` = every image individually (slower)."""
+    args = ["look", question]
+    if images:
+        args += ["--images", *images]
+    args += _opt("--all", all_images)
+    return _run(*args)
+
+
+@server.tool()
+def set_lora(why: str, type: str = "", trigger: str = "", name: str = "") -> str:
+    """Set the LoRA type (style, character or object), a made-up trigger word and a name, with the
+    reason (it goes in the report)."""
+    return _run("set", *_opt("--type", type), *_opt("--trigger", trigger), *_opt("--name", name),
+                "--why", why)
+
+
+@server.tool()
+def curate_drop(image: str, why: str) -> str:
+    """Remove one image from the working dataset (moved to removed/, never deleted). Give the reason."""
+    return _run("curate", "drop", image, "--why", why)
+
+
+@server.tool()
+def curate_crop(image: str, box: str, why: str) -> str:
+    """Crop one image in place. box = 'left,top,right,bottom' as 0-1 fractions or pixels."""
+    return _run("curate", "crop", image, "--box", box, "--why", why)
+
+
+@server.tool()
+def curate_restore(image: str, why: str = "") -> str:
+    """Put a removed image back into the working dataset."""
+    return _run("curate", "restore", image, *_opt("--why", why))
+
+
+@server.tool()
+def caption(note: str = "", overwrite: bool = False) -> str:
+    """Caption every image with the local vision model, using the rules for the LoRA type.
+    `note` = extra guidance; `overwrite` = redo existing captions."""
+    return _run("caption", *_opt("--note", note), *_opt("--overwrite", overwrite))
+
+
+@server.tool()
+def captions() -> str:
+    """All captions of the working dataset."""
+    return _run("captions")
+
+
+@server.tool()
+def set_caption(image: str, text: str, why: str = "") -> str:
+    """Rewrite one caption."""
+    return _run("set-caption", image, text, *_opt("--why", why))
+
+
+@server.tool()
+def log_decision(step: str, decision: str, why: str) -> str:
+    """Write a decision and its reason to the run log (the report shows every entry)."""
+    return _run("log", step, decision, "--why", why)
+
+
+@server.tool()
+def done(step: str, why: str = "") -> str:
+    """Mark a workflow step finished (understand, curate, caption, settings, train, evaluate,
+    decide, report), with a one-line summary."""
+    return _run("done", step, *_opt("--why", why))
+
+
+# ------------------------------------------------------------------ settings + training
+
+@server.tool()
+def recommend(preset: str = "full") -> str:
+    """Training settings for Krea 2 Raw with a reason for each. preset = 'full' (overnight) or
+    'quick' (about 30 minutes, for demos and tests)."""
+    return _run("recommend", "--preset", preset)
+
+
+@server.tool()
+def tune(key: str, value: str, why: str) -> str:
+    """Change one training setting (e.g. steps, learning_rate, batch_size, rank), with the reason."""
+    return _run("tune", key, value, "--why", why)
+
+
+@server.tool()
+def train(why: str = "") -> str:
+    """Start training in the background (stops the vision model and checks GPU memory first).
+    Then call `wait`."""
+    return _run("train", *_opt("--why", why))
+
+
+@server.tool()
+def wait(minutes: int = 10) -> str:
+    """Wait for the running job (training or rendering). Returns when it finishes or fails, or after
+    `minutes` with event 'still_running' (then just call wait again)."""
+    minutes = max(1, min(int(minutes), 25))
+    return _run("wait", "--timeout", str(minutes), timeout=minutes * 60 + 120)
+
+
+@server.tool()
+def train_status() -> str:
+    """Training progress right now (step, loss, minutes left, checkpoints)."""
+    return _run("train-status")
+
+
+# ------------------------------------------------------------------ testing + decision
+
+@server.tool()
+def add_test_prompt(text: str, why: str, plain: str = "") -> str:
+    """Add one extra test prompt (max 4). `text` includes the trigger word; `plain` is the same
+    prompt without it."""
+    return _run("prompts", "add", text, *_opt("--plain", plain), "--why", why)
+
+
+@server.tool()
+def test_prompts() -> str:
+    """List the fixed test prompts and seeds used for every checkpoint."""
+    return _run("prompts")
+
+
+@server.tool()
+def render(checkpoints: str = "", strengths: str = "1.0", why: str = "") -> str:
+    """Render the test prompts on Krea 2 Turbo for every checkpoint (or a comma list), plus the base
+    model without the LoRA. Runs in the background: call `wait` next."""
+    return _run("render", *_opt("--checkpoints", checkpoints), "--strengths", strengths, *_opt("--why", why))
+
+
+@server.tool()
+def score(strength: float = 1.0) -> str:
+    """Measure every rendered checkpoint against the training set and the base model: likeness,
+    prompt-following and leak. Returns a suggested checkpoint (a hint, not the decision)."""
+    return _run("score", "--strength", str(strength))
+
+
+@server.tool()
+def judge_checkpoints(strength: float = 1.0) -> str:
+    """The vision model rates each rendered checkpoint against the base model: match (0-10),
+    prompts (0-10), artifacts, and whether no-trigger renders stayed the same."""
+    return _run("look", "-", "--grid", "--strength", str(strength))
+
+
+@server.tool()
+def pick(checkpoint: str, why: str, strength: float = 1.0) -> str:
+    """Choose the final checkpoint and strength. The reason is the headline of the report."""
+    return _run("pick", checkpoint, "--strength", str(strength), "--why", why)
+
+
+@server.tool()
+def report(summary: str) -> str:
+    """Build the HTML report and model card. `summary` = 3 to 5 plain sentences for the user."""
+    return _run("report", "--summary", summary)
+
+
+# ------------------------------------------------------------------ machine
+
+@server.tool()
+def vision(action: str = "status") -> str:
+    """Start, stop or check the local vision model (action = start | stop | status)."""
+    return _run("vision", action)
+
+
+@server.tool()
+def gpu() -> str:
+    """GPU memory used and free."""
+    return _run("gpu")
+
+
+def main():
+    server.run("stdio")
+
+
+if __name__ == "__main__":
+    main()

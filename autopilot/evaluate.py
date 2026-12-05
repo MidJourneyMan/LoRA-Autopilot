@@ -95,7 +95,7 @@ def score(run_dir: Path, state: dict, strength: float) -> dict:
     aitk = config.load()["ai_toolkit"]
     r = subprocess.run([str(config.path(aitk["python"])), str(BACKENDS / "score.py"), "--job", str(jp)],
                        capture_output=True, text=True, cwd=str(config.path(aitk["dir"])),
-                       env={**__import__("os").environ, "HF_HUB_OFFLINE": "1"})
+                       env=config.model_env())
     last = [l for l in r.stdout.splitlines() if l.startswith("{")]
     if r.returncode != 0 or not last:
         raise RuntimeError("Scoring failed: " + (r.stderr or r.stdout).strip()[-800:])

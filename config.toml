@@ -5,9 +5,13 @@
 # Give Perplexity access to this folder only, never to the code.
 workspace = "workspace"
 
+# Model files (Krea 2, text encoder, VAE, scoring models) live inside the project.
+hf_home = "models/hf"
+
 [ai_toolkit]
-dir = "D:/ai-toolkit"
-python = "D:/ai-toolkit/venv/Scripts/python.exe"
+# Our own copy of AI Toolkit, with its own Python environment (see README, Install).
+dir = "vendor/ai-toolkit"
+python = "vendor/ai-toolkit/venv/Scripts/python.exe"
 
 [vision]
 # Local vision model served by llama.cpp (llama-server). Started on demand,

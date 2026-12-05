@@ -52,3 +52,12 @@ def state_dir() -> Path:
     d = workspace() / ".state"
     d.mkdir(exist_ok=True)
     return d
+
+
+def model_env() -> dict:
+    """Environment for every model process: project-local model files, never the network."""
+    import os
+    return {**os.environ,
+            "HF_HOME": str(path(load().get("hf_home", "models/hf"))),
+            "HF_HUB_OFFLINE": "1",
+            "PYTHONUNBUFFERED": "1"}

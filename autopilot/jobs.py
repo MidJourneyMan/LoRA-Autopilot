@@ -7,6 +7,8 @@ import sys
 import time
 from pathlib import Path
 
+from autopilot import config
+
 RUNNER = Path(__file__).parent / "backends" / "job_runner.py"
 
 
@@ -19,7 +21,7 @@ def launch(job_dir: Path, cwd: Path, cmd: list[str]) -> bool:
         flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
     subprocess.Popen([sys.executable, str(RUNNER), str(job_dir), str(cwd), *map(str, cmd)],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-                     creationflags=flags, close_fds=True)
+                     creationflags=flags, close_fds=True, env=config.model_env())
     for _ in range(60):
         if (job_dir / "status.json").exists():
             return True

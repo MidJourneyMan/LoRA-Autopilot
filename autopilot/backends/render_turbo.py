@@ -7,7 +7,7 @@ model code), so call it with that interpreter:
 
 job.json:
 {
-  "ai_toolkit": "D:/ai-toolkit",
+  "ai_toolkit": "<project>/vendor/ai-toolkit",
   "out_dir": ".../renders",
   "width": 1024, "height": 1024, "steps": 8,
   "prompts": [{"id": "p1", "text": "..."}],
@@ -35,7 +35,7 @@ def main():
     with open(args.job, "r", encoding="utf-8") as f:
         job = json.load(f)
 
-    aitk = job.get("ai_toolkit", "D:/ai-toolkit")
+    aitk = job["ai_toolkit"]
     sys.path.insert(0, aitk)
     os.chdir(aitk)
     os.environ.setdefault("HF_HUB_OFFLINE", "1")

@@ -26,7 +26,7 @@ def main():
     job_dir, cwd, cmd = sys.argv[1], sys.argv[2], sys.argv[3:]
     started = time.time()
     write_status(job_dir, status="running", pid=os.getpid(), started=started)
-    env = dict(os.environ, HF_HUB_OFFLINE="1", PYTHONUNBUFFERED="1")
+    env = dict(os.environ)  # the launcher already set HF_HOME / HF_HUB_OFFLINE
     with open(os.path.join(job_dir, "job.log"), "w", encoding="utf-8", errors="replace") as log:
         try:
             proc = subprocess.Popen(cmd, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, env=env)
