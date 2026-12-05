@@ -68,7 +68,10 @@ img,.cmp img,.gal img,.film img,.mx img,img.full,.removed img,.pane{border-radiu
 .steps button.done:hover{border-color:var(--mid)}
 .steps button.done::before{content:"✓ ";color:var(--acc)}
 .steps button.now{background:var(--acc);border-color:var(--acc);color:#0a0208}
-.steps button.sel{outline:2px solid var(--ink);outline-offset:2px}
+.steps button.sel{outline:none;border-color:var(--acc);color:var(--acc);box-shadow:inset 0 -2px 0 var(--acc)}
+.steps button.now.sel{color:#0a0208;box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--acc)}
+.steppanel:not([hidden]){border-top:2px solid var(--acc)}
+.steppanel h3{color:var(--acc)}
 .steps button:disabled{opacity:.45}
 .steps span.hint{font-family:var(--mono);text-transform:uppercase;letter-spacing:.1em;font-size:10px}
 /* inspector */
