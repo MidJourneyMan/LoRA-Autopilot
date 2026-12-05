@@ -96,6 +96,9 @@ def _refuse_if_stopped(s: dict):
     if s.get("stopped_by_user"):
         _fail("The user stopped this run. Do not restart or continue it. End your turn and tell the user "
               "it is stopped.")
+    if s.get("halted"):
+        _fail("This run was stopped before training because the images cannot make a good LoRA. Do not continue "
+              "it. Tell the user why (status gives tell_user) and end your turn.")
 
 
 def cmd_train(a):

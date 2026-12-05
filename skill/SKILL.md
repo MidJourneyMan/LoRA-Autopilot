@@ -22,7 +22,7 @@ Every tool returns one JSON object. Read `ok` first; if it is false, read `error
 3. **Don't ask the user anything.** If something is unclear, decide, and log the reasoning.
 4. **If the user asks how this works or what they can choose, call `how_to_use` and answer from it in plain words.** **If the user asks "is it done?" or "how is it going?", call `status` and give them its `tell_user` text.** If the run is not done, keep working after answering. **If you lose track, call `status`.** It says which step is next. If a session restarts, `status` lets you continue the same run.
 5. **The user's choices win.** A trigger, name, type or note the user gave is never changed (see step 1).
-6. **Never stop before the report is built.** A run takes hours and one task is meant to cover all of it. While training or rendering runs, keep calling `wait`, as many times as it takes. Never end your turn early, never say the run "can't finish in one session", never ask the user to come back or to say "continue". (A guardian finishes the run if you are cut off, but the decisions are your job.)
+6. **Never stop before the report is built.** The one exception is below (bad images, before training). A run takes hours and one task is meant to cover all of it. While training or rendering runs, keep calling `wait`, as many times as it takes. Never end your turn early, never say the run "can't finish in one session", never ask the user to come back or to say "continue". (A guardian finishes the run if you are cut off, but the decisions are your job.)
 7. **Use a made-up trigger word** (when the user did not give one): 5 to 8 lowercase letters that aren't a real word or name, like `zqvelt` or `mrkvon`. Never use names of real people, brands, studios or existing characters, even if the vision model suggests one.
 
 ## Workflow
@@ -71,6 +71,8 @@ Note: the numbers and names printed under the thumbnails are labels of the conta
 Keep at least 8 images. With fewer than 15, drop only clear problems (the tool refuses more than a few drops the scan did not flag; crop instead). For a character, a different look or a small face is not a problem: variety helps. When you are done:
 
 `done(step="curate", why="Dropped 2 of 20 (one duplicate, one blurry); 18 left, varied enough in subject and framing.")`
+
+**If the images truly cannot make a good LoRA**, stop before training and tell the user: fewer than 8 usable images, most of them blurry, tiny or broken, or different people or objects mixed together (not for a style LoRA). Call `stop_bad_dataset(reason="mixed_subjects", images="2,5,8", why="Images 2, 5 and 8 show a different woman than the rest.")` and pass its `tell_user` text on. The tool checks your reason and refuses when the set is good enough: then keep going. Never use it after training has started, and never because the run is long.
 
 ### 4. Caption (step: caption)
 `caption()`

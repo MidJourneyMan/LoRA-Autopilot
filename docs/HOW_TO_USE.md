@@ -41,6 +41,12 @@ Example:
 - **Full** (default): the best result, takes a few hours.
 - **Quick**: a short test run. Say "use the quick preset".
 
+## If the images are not good enough
+
+Before training starts, the agent checks the images. If there are too few usable ones (under 8),
+most are blurry, tiny or broken, or the folder mixes different people, it stops right away and
+tells you what to fix. The report shows the problem images. No GPU time is wasted.
+
 ## While it runs
 
 - A page opens in your browser and updates every 15 seconds. Click the tabs to see each step.

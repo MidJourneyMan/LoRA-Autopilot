@@ -118,13 +118,30 @@ def build(run, live: bool = False) -> Path:
         images.contact_sheets(images.list_images(run.dataset), run.sheets)
 
     # Overview tab: what is happening, the summary, the result
-    ov = [live_mod.now_card(run, s) if live else ""]
-    ov.append("<h2>Summary</h2>")
-    ov.append(f"<div class='card summary'>{_e(s['summary'])}</div>" if s.get("summary")
-              else _later("The agent writes a short summary at the end of the run."))
+    ov = [live_mod.now_card(run, s) if live and not s.get("halted") else ""]
+    if s.get("halted"):
+        h = s["halted"]
+        pics = []
+        for name in h.get("images") or []:
+            for folder in (run.dataset, run.removed):
+                f = next((x for x in images.list_images(folder) if x.name == name or x.stem == name), None)
+                if f:
+                    pics.append(f"<img src='{inspector.thumb_for(d, f)}' data-zoom='{f.relative_to(d).as_posix()}' "
+                                f"data-group='halt' data-cap='{_e(f.name)}' loading='lazy'>")
+                    break
+        ov.append("<h2>Stopped before training</h2>"
+                  "<div class='card' style='border-left:2px solid var(--err)'>"
+                  f"<p><b>Why:</b> {_e(h['why'])}</p><p><b>To fix:</b> {_e(h['fix'])}</p>"
+                  "<p class='sub'>Nothing was trained, so no GPU time was spent on images that could not work. "
+                  "Fix the folder and start a new run.</p>"
+                  + (f"<div class='removed'>{''.join(pics)}</div>" if pics else "") + "</div>")
+    if not s.get("halted"):  # a stopped run says it all in its card
+        ov.append("<h2>Summary</h2>")
+        ov.append(f"<div class='card summary'>{_e(s['summary'])}</div>" if s.get("summary")
+                  else _later("The agent writes a short summary at the end of the run."))
     if pick:
         ov.append("<h2>Result</h2>" + steps_view._decide(run, s, log, group="ba-overview"))
-    elif not live:
+    elif not live and not s.get("halted"):
         ov.append(_later("No checkpoint was picked."))
     H.append(steps_view.views(run, s_now, "".join(ov)))
     H.append("</main>" + theme.footer())

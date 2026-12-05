@@ -119,7 +119,7 @@ class Guardian:
         """One check. Returns False when the run is finished."""
         s = self.run.state()
         done = s.get("steps_done", [])
-        if "report" in done or s.get("stopped_by_user"):
+        if "report" in done or s.get("stopped_by_user") or s.get("halted"):
             return False
         j = s.get("active_job")
         if j and jobs.status(Path(j["dir"])).get("status") == "running":

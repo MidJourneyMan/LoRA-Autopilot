@@ -144,6 +144,9 @@ def _plain_status(run, s, nxt) -> str:
     page = run.dir / "report.html"
     if s.get("stopped_by_user"):
         return f"{name}: this run was stopped by the user."
+    if s.get("halted"):
+        h = s["halted"]
+        return f"{name} was stopped before training: {h['why']} To fix: {h['fix']} Report: {page}"
     if nxt is None:
         pick = s.get("pick") or {}
         who = " (the guardian finished it while the agent was away)" if "guardian" in (pick.get("why") or "") else ""
@@ -292,6 +295,60 @@ SMALL_SET = 15   # below this, every image counts: drop only clear problems
 MIN_KEEP = 8
 
 
+def _flagged(scan: dict) -> set:
+    """Images the scan itself found a problem with."""
+    return set(scan.get("much_softer_than_set", [])) | set(scan.get("small_images", [])) | \
+        set(scan.get("unreadable", [])) | {f for g in scan.get("duplicate_groups", []) for f in g}
+
+
+HALT_FIX = {
+    "too_few": "Add more images of the same subject: at least 8 good ones, 15 to 30 is better.",
+    "low_quality": "Replace the blurry, tiny or broken images with sharp ones, at least 1024 px on the short side.",
+    "mixed_subjects": "Put only one character (or one object) in the folder. If what the images share is the look, "
+                      "start it as a style LoRA instead.",
+}
+
+
+def cmd_halt(a):
+    """The one way a run may end without a LoRA: before training, when the images cannot make a good one.
+    The tool checks the reason; it is not a way out of a long run."""
+    from autopilot import train
+    run = runs.get(a.run)
+    s = run.state()
+    if "train" in s.get("steps_done", []) or s.get("active_job") or train.latest_attempt(run.dir):
+        fail("Refused: training has started. From here the run always finishes: keep going.")
+    if not a.why:
+        fail("Say why, in words the user understands: --why \"...\"")
+    scan = images.scan(run.dataset)
+    n = len(images.list_images(run.dataset))
+    bad = _flagged(scan)
+    named = [_resolve_image(run, x.strip()).name for x in (a.images or "").split(",") if x.strip()]
+    if a.reason == "too_few":
+        usable = n - len(bad)
+        if usable >= MIN_KEEP:
+            fail(f"Refused: {usable} usable images, enough to train (the minimum is {MIN_KEEP}). Keep going.")
+    elif a.reason == "low_quality":
+        if len(bad) * 2 < n:
+            fail(f"Refused: the scan flags only {len(bad)} of {n} images. Drop or crop those and keep going.")
+        named = named or sorted(bad)
+    elif a.reason == "mixed_subjects":
+        if (s["lora"].get("type") or "") == "style":
+            fail("Refused: a style LoRA is meant to have different subjects. Keep going.")
+        if len(named) < 2:
+            fail("Name the images that show different subjects: --images 3,7,9")
+    run.update(halted={"reason": a.reason, "why": a.why, "fix": HALT_FIX[a.reason], "images": named,
+                       "time": _time.strftime("%Y-%m-%dT%H:%M:%S")},
+               summary=f"Stopped before training: {a.why} To fix: {HALT_FIX[a.reason]}")
+    run.log(run.next_step() or "curate", "Stopped before training: the images cannot make a good LoRA",
+            f"{a.why} To fix: {HALT_FIX[a.reason]}", reason=a.reason, images=named or None)
+    run.mark_done("report")
+    from autopilot import report
+    path = report.build(run)
+    out({"ok": True, "stopped": True, "report": str(path), "report_opened": open_in_browser(path),
+         "tell_user": f"I stopped before training: {a.why} To fix: {HALT_FIX[a.reason]} The report shows the images: {path}",
+         "next": "Tell the user the tell_user text and end your turn. Do not train."})
+
+
 def _drop_allowed(run, name: str) -> str | None:
     """None when the drop is fine, else why it is refused. Enforced here, not left to the agent."""
     left = len(images.list_images(run.dataset))
@@ -300,9 +357,7 @@ def _drop_allowed(run, name: str) -> str | None:
     if left - 1 < MIN_KEEP:
         return (f"Refused: only {left} images left and a LoRA needs at least {MIN_KEEP}. Keep this one "
                 "(crop it if part of it is a problem).")
-    scan = run.state().get("scan") or {}
-    flagged = set(scan.get("much_softer_than_set", [])) | set(scan.get("small_images", [])) | \
-        set(scan.get("unreadable", [])) | {f for g in scan.get("duplicate_groups", []) for f in g}
+    flagged = _flagged(run.state().get("scan") or {})
     if name in flagged or start >= SMALL_SET:
         return None
     limit = max(1, start // 5)  # 10 images -> 2, 14 -> 2
@@ -489,6 +544,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("status", help="Where the run is and what's next").set_defaults(fn=cmd_status)
     sub.add_parser("page", help="Rewrite the run page (report.html)").set_defaults(fn=cmd_page)
+    p = sub.add_parser("halt", help="Stop before training when the images cannot make a good LoRA (checked)")
+    p.add_argument("--reason", required=True, choices=sorted(HALT_FIX)); p.add_argument("--why")
+    p.add_argument("--images", help="comma-separated image names or numbers"); p.set_defaults(fn=cmd_halt)
 
     p = sub.add_parser("scan", help="Size, shape, sharpness, duplicates")
     p.add_argument("--details", action="store_true"); p.set_defaults(fn=cmd_scan)

@@ -72,6 +72,16 @@ def start(folder: str, trigger: str = "", name: str = "", type: str = "", note: 
 
 
 @server.tool()
+def stop_bad_dataset(reason: str, why: str, images: str = "") -> str:
+    """The ONLY way to end a run without a LoRA, and only BEFORE training: when the images cannot make a
+    good LoRA. reason = 'too_few' (under 8 usable), 'low_quality' (most images blurry, tiny or broken) or
+    'mixed_subjects' (different people or objects; name them in `images`, e.g. "3,7,9"). The tool checks
+    the reason against the images and refuses if the set is good enough: then keep going.
+    `why` is for the user, in plain words."""
+    return _run("halt", "--reason", reason, "--why", why, *_opt("--images", images))
+
+
+@server.tool()
 def status() -> str:
     """Where the current run is: LoRA type/trigger/name, steps done, next step and what to do.
     Also answers "is it done?": `tell_user` is a plain answer to give the user as is."""
