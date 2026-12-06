@@ -114,6 +114,14 @@ def look(question: str, images: list[str] | None = None, all_images: bool = Fals
 
 
 @server.tool()
+def test_trigger() -> str:
+    """Choose the trigger word by testing: draws 6 made-up words with the base model next to a plain
+    'a person' and keeps the one that looks most like it (the word with the least meaning of its own).
+    Call after set_lora (type and name). Takes about 2 minutes: when it answers partial, call again."""
+    return _run("trigger-test")
+
+
+@server.tool()
 def set_lora(why: str, type: str = "", trigger: str = "", name: str = "") -> str:
     """Set the LoRA type (style, character, hybrid = character + style, or object), a made-up trigger word and a name, with the
     reason (it goes in the report)."""

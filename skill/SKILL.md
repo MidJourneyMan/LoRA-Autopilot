@@ -24,7 +24,7 @@ Every tool returns one JSON object. Read `ok` first; if it is false, read `error
 4. **If the user asks how this works or what they can choose, call `how_to_use` and answer from it in plain words.** **If the user asks "is it done?" or "how is it going?", call `status` and give them its `tell_user` text (or `last_run.result` when no run is going).** If the run is not done, keep working after answering. **If you lose track, call `status`.** It says which step is next. If a session restarts, `status` lets you continue the same run.
 5. **The user's choices win.** A trigger, name, type or note the user gave is never changed (see step 1).
 6. **Never stop before the report is built.** The one exception is below (bad images, before training). A run takes hours and one task is meant to cover all of it. While training or rendering runs, keep calling `wait`, as many times as it takes. Never end your turn early, never say the run "can't finish in one session", never ask the user to come back or to say "continue". (A guardian finishes the run if you are cut off, but the decisions are your job.)
-7. **Use a made-up trigger word** (when the user did not give one): 5 to 8 lowercase consonants, **no vowels (a e i o u y)**, like `zqvlt` or `mrkvn`. A word with vowels sounds like a language and the base model already draws something for it; consonants alone mean nothing. The tool refuses vowels. Never use names of real people, brands, studios or existing characters, even if the vision model suggests one.
+7. **The trigger word comes from `test_trigger()`** (when the user did not give one). Even made-up words mean something to the model (tested: 'zkrvt' draws one anime girl), so the tool draws several candidates with the base model and keeps the one with the least meaning. Do not invent one yourself. Never use names of real people, brands, studios or existing characters, even if the vision model suggests one.
 
 ## Workflow
 
@@ -52,7 +52,9 @@ Decide the type:
 
 Then set it, with the evidence:
 
-`set_lora(type="style", trigger="zqvlt", name="Teal Flash", why="All 18 images share teal shadows and hard on-camera flash, subjects all differ (portraits, street, food), so this is a style LoRA.")`
+`set_lora(type="style", name="Teal Flash", why="All 18 images share teal shadows and hard on-camera flash, subjects all differ (portraits, street, food), so this is a style LoRA.")`
+
+Then choose the trigger word by testing: `test_trigger()`. It takes about 2 minutes (call again while it answers `partial`).
 
 ### 3. Curate (step: curate)
 Remove what would hurt training. Drop an image when it is:

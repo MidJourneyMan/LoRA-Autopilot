@@ -27,7 +27,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from autopilot import captions, images, runs, vision
+from autopilot import jobs, captions, images, runs, vision
 
 
 def out(obj: dict, code: int = 0):
@@ -278,6 +278,50 @@ def _consonant_word(n: int = 6) -> str:
     return "".join(random.choice(letters) for _ in range(n))
 
 
+def cmd_trigger_test(a):
+    """Draw made-up candidate words with the base model and keep the one that means the least."""
+    from autopilot import trigger
+    run = runs.get(a.run)
+    s = run.state()
+    if "trigger" in (s.get("user_choices") or {}):
+        out({"ok": True, "skipped": True, "trigger": s["lora"]["trigger"],
+             "why": "The user chose the trigger word; it is kept as given."})
+    st = trigger.status(run.dir)
+    if st not in ("running", "done"):
+        if vision.status()["state"] != "down":
+            vision.stop()  # the test draws with Krea 2 Turbo, which needs the memory; captioning restarts it
+            _time.sleep(3)
+        res = trigger.start(run.dir, avoid={s["lora"].get("trigger") or ""})
+        if not res["runner_started"]:
+            fail("The trigger test did not start.", **res)
+        run.log("understand", "Testing trigger words", "Drawing " + ", ".join(res["candidates"]) + " with the base "
+                "model (no LoRA) next to a plain 'a person', to find the word that means the least.", source="tool")
+    while trigger.status(run.dir) == "running" and _time.time() - T0 < BUDGET_S:
+        _time.sleep(3)
+    st = trigger.status(run.dir)
+    if st == "running":
+        out({"ok": True, "partial": True, "next": "Still drawing the test images. Call test_trigger again right away."})
+    r = trigger.result(run.dir)
+    if not r or not r.get("ok"):
+        tail = jobs.read_log(trigger.test_dir(run.dir))[-800:]
+        (trigger.test_dir(run.dir) / "status.json").unlink(missing_ok=True)
+        fail("The trigger test failed. Call test_trigger again; if it fails twice, set a no-vowel trigger with "
+             "set_lora yourself.", log_tail=tail)
+    best = r["scores"][0]
+    table = ", ".join(f"{x['word']} {x['similarity']:.2f}" for x in r["scores"])
+    lora = dict(s["lora"], trigger=best["word"])
+    run.update(lora=lora, trigger_test={"chosen": best["word"], "scores": r["scores"], "reference": r["reference"],
+                                        "reference_images": r["reference_images"], "prompts": r["prompts"]})
+    run.log("understand", f"Set trigger = {best['word']}",
+            f"Of {len(r['scores'])} made-up words drawn with the base model, {best['word']} looked most like a plain "
+            f"'{r['reference']}' (similarity {best['similarity']:.2f}; 1.00 = identical), so it carries the least "
+            f"meaning of its own. All: {table}.", source="tool")
+    if all(lora.values()):
+        run.mark_done("understand")
+    out({"ok": True, "trigger": best["word"], "scores": [{k: x[k] for k in ("word", "similarity")} for x in r["scores"]],
+         "next": "Trigger set. Continue with curate."})
+
+
 def cmd_set(a):
     run = runs.get(a.run)
     s = run.state()
@@ -453,7 +497,9 @@ def cmd_caption(a):
     run = runs.get(a.run)
     lora = run.state()["lora"]
     if not lora.get("type") or not lora.get("trigger"):
-        fail("Set the LoRA type and trigger word first: autopilot set --type ... --trigger ...")
+        fail("Set the LoRA type first (set_lora), then the trigger word (test_trigger).")
+    if "trigger" not in (run.state().get("user_choices") or {}) and not run.state().get("trigger_test"):
+        fail("Test the trigger word first: test_trigger. It picks a made-up word the base model has no meaning for.")
     if a.note and lora["type"] in captions.IDENTITY_TYPES and captions.NOTE_TRAITS.search(a.note):
         fail(f"Refused: the note asks to describe '{captions.NOTE_TRAITS.search(a.note).group(0)}'. For a "
              f"{captions.label(lora['type'])} LoRA, captions never describe fixed traits (hair, eyes, skin, face, "
@@ -579,6 +625,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("status", help="Where the run is and what's next").set_defaults(fn=cmd_status)
     sub.add_parser("page", help="Rewrite the run page (report.html)").set_defaults(fn=cmd_page)
+    sub.add_parser("trigger-test", help="Pick a trigger word the base model has no meaning for").set_defaults(fn=cmd_trigger_test)
     p = sub.add_parser("halt", help="Stop before training when the images cannot make a good LoRA (checked)")
     p.add_argument("--reason", required=True, choices=sorted(HALT_FIX)); p.add_argument("--why")
     p.add_argument("--images", help="comma-separated image names or numbers"); p.set_defaults(fn=cmd_halt)

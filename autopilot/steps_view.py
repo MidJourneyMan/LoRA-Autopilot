@@ -8,6 +8,7 @@ from autopilot import evaluate, images, inspector, runs, theme
 
 CSS = """
 .tab-view[hidden]{display:none}
+table.trig td.strip img{height:96px;width:96px;object-fit:cover;margin-right:4px;cursor:zoom-in}
 .tab-view>h2:first-child{margin-top:1.4rem}
 .tab-view .state{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mid)}
 .tab-view .state.now{color:var(--accent)}
@@ -68,7 +69,8 @@ def badges(run: runs.Run, s: dict, now: str | None = None) -> str:
 # ------------------------------------------------------------------ evidence per step
 
 def _understand(run, s, log):
-    h = [f"<p class='sub'>From <code>{_e(s.get('source'))}</code> (left untouched; the agent worked on a copy).</p>"]
+    h = [f"<p class='sub'>From <code>{_e(s.get('source'))}</code> (left untouched; the agent worked on a copy).</p>",
+         _trigger_test(run, s)]
     sheets = sorted(run.sheets.glob("sheet_*.jpg"))
     if sheets:
         h.append("<details><summary>Contact sheets (what the vision model looked at)</summary>")
@@ -76,6 +78,27 @@ def _understand(run, s, log):
               f"data-group='sheets' loading='lazy'></div>" for p in sheets]
         h.append("</details>")
     return "".join(h)
+
+
+def _trigger_test(run, s):
+    t = s.get("trigger_test")
+    if not t:
+        return ""
+    def strip(paths, cap):
+        return "".join(f"<img src='{inspector.thumb_for(run.dir, Path(p))}' data-zoom='{_rel(run, Path(p))}' "
+                       f"data-group='trig' data-cap='{_e(cap)}' loading='lazy'>" for p in paths if Path(p).exists())
+    rows = [f"<tr><td><b>{_e(t['reference'])}</b> (plain reference)</td><td>–</td><td class='strip'>"
+            f"{strip(t['reference_images'], t['reference'])}</td></tr>"]
+    for x in t["scores"]:
+        mark = " ✓ chosen" if x["word"] == t["chosen"] else ""
+        rows.append(f"<tr{' class=pick' if mark else ''}><td><code>{_e(x['word'])}</code>{mark}</td>"
+                    f"<td>{x['similarity']:.2f}</td><td class='strip'>{strip(x['images'], x['word'])}</td></tr>")
+    return ("<h3>Trigger word test</h3><p class='sub'>Made-up words still mean something to the model. Each candidate "
+            "was drawn by the base model (no LoRA) in the same prompts as a plain reference; the word whose images "
+            "look most like the reference carries the least meaning, so the LoRA starts from a clean word. "
+            "Similarity: 1.00 = identical to the reference.</p><div class='scroll'><table class='trig'>"
+            "<tr><th>Word</th><th>Similarity</th><th>What the base model draws</th></tr>" + "".join(rows)
+            + "</table></div>")
 
 
 def _curate(run, s, log):
