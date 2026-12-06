@@ -1,0 +1,13 @@
+Style LoRA alone
+Style LoRA alone, strength 1.0.
+Krea 2 Turbo, 1152x1536 (shown here at 768x1024), 8 steps, guidance 1.0. Best of 4 seeds (42, 7, 123, 2024) per prompt.
+
+
+canyon.jpg (seed 42): xtdsfj, a vast desert canyon with floating rock islands connected by rope bridges, a lone traveler on a giant beetle, morning light
+cliffcity.jpg (seed 2024): xtdsfj, a city carved into a cliff above a sea of clouds, waterfalls pouring from arches, birds circling the towers
+starship.jpg (seed 7): xtdsfj, an endless salt flat with a crashed starship half buried in the ground, tiny figures walking toward it at sunset
+mushrooms.jpg (seed 42): xtdsfj, a forest of giant mushrooms in a misty valley, a river winding through, glowing spores in the air
+moons.jpg (seed 7): xtdsfj, twin moons rising over a mountain range of smooth curved peaks, a caravan crossing the dunes below
+monastery.jpg (seed 42): xtdsfj, a floating monastery on a rock arch above a turquoise lake, long staircases, prayer flags in the wind
+ice.jpg (seed 123): xtdsfj, a frozen sea with ice spires and a lighthouse made of crystal, aurora in the night sky
+giants.jpg (seed 42): xtdsfj, rolling green hills with ancient stone giants half buried in the grass, a small village between them

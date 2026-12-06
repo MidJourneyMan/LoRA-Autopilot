@@ -131,6 +131,25 @@ words; the agent keeps what you choose and decides the rest. See
 
 Your original folder is never changed: the agent works on a copy.
 
+## Example: one real run
+
+[`examples/akane/`](examples/akane/) is a real overnight run, exported with `autopilot export`:
+a character LoRA from 10 images. Nobody was at the PC: the agent prepared it, the guardian
+tested 22 checkpoints, trained longer twice, and picked step 2100.
+
+Download the repository and open **`examples/akane/report.html`** in a browser: every
+decision with its reason, every test image with the zoom, wipe and flicker tools. (GitHub
+shows HTML files as code, so open it from disk.) The LoRA file itself is not included.
+
+Made with the finished LoRAs on Krea 2 Turbo (best of 4 seeds per prompt; prompts and
+settings in each folder's `settings.txt`):
+
+| Akane alone | Akane + a style LoRA from a second overnight run |
+|---|---|
+| <img src="examples/gallery/akane/portrait.jpg" width="240"> <img src="examples/gallery/akane/rooftop.jpg" width="240"> | <img src="examples/gallery/akane_style/cliff.jpg" width="240"> <img src="examples/gallery/akane_style/stonegiant.jpg" width="240"> |
+
+More in [`examples/gallery/`](examples/gallery/).
+
 ## What you get
 
 Each run gets one folder: `workspace/runs/<date>_<name>_<type>/`
@@ -148,6 +167,9 @@ Use the LoRA on **Krea 2 Turbo** and start the prompt with the trigger word.
 ## Without Perplexity
 
 Every tool is also a command: `.venv\Scripts\autopilot --help`.
+
+To share a finished run, `autopilot --run <run id> export <folder>` makes a light copy of its
+report (images as WebP, no LoRA file, no local paths).
 
 ## License
 

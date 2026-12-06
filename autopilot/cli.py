@@ -176,6 +176,14 @@ def _user_part(s: dict) -> dict:
                           + ("Follow the user's note in every step it applies to." if note else ""))}
 
 
+def cmd_export(a):
+    from autopilot import export
+    try:
+        out(export.export(runs.get(a.run), Path(a.out)))
+    except ValueError as e:
+        fail(str(e))
+
+
 def cmd_page(a):
     from autopilot import live
     run = runs.get(a.run)
@@ -690,6 +698,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("status", help="Where the run is and what's next").set_defaults(fn=cmd_status)
     sub.add_parser("page", help="Rewrite the run page (report.html)").set_defaults(fn=cmd_page)
+
+    p = sub.add_parser("export", help="Light, shareable copy of a finished run's report (no LoRA file)")
+    p.add_argument("out", help="empty or new folder"); p.set_defaults(fn=cmd_export)
     sub.add_parser("trigger-test", help="Pick a trigger word the base model has no meaning for").set_defaults(fn=cmd_trigger_test)
     p = sub.add_parser("halt", help="Stop before training when the images cannot make a good LoRA (checked)")
     p.add_argument("--reason", required=True, choices=sorted(HALT_FIX)); p.add_argument("--why")

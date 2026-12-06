@@ -1,0 +1,9 @@
+Akane alone
+Akane alone, strength 1.0. Prompts end with 'anime illustration, detailed digital art' (she was trained on drawings).
+Krea 2 Turbo, 1152x1536 (shown here at 768x1024), 8 steps, guidance 1.0. Best of 4 seeds (42, 7, 123, 2024) per prompt.
+Left out: night market and train (the trigger word was written as text on lanterns and book covers in all 4 seeds).
+
+portrait.jpg (seed 2024): pzqxsz, close-up portrait, looking at the camera, plain grey background, anime illustration, detailed digital art
+rooftop.jpg (seed 2024): pzqxsz, wearing a leather jacket and jeans, standing on a rooftop at sunset, anime illustration, detailed digital art
+tea.jpg (seed 2024): pzqxsz, laughing, holding a cup of tea in a small cafe, anime illustration, detailed digital art
+shrine.jpg (seed 2024): pzqxsz, standing at the gate of a mountain shrine in the snow, holding her staff, anime illustration, detailed digital art

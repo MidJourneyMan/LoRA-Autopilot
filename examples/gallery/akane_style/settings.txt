@@ -1,0 +1,10 @@
+Akane + style LoRA
+Akane 0.8 + style LoRA 1.0, used together.
+Krea 2 Turbo, 1152x1536 (shown here at 768x1024), 8 steps, guidance 1.0. Best of 4 seeds (42, 7, 123, 2024) per prompt.
+Left out: city gate and starship (Akane drawn twice), portrait (did not look like her).
+
+cliff.jpg (seed 2024): pzqxsz, xtdsfj, standing on a cliff above a sea of clouds, wind in her clothes, facing the viewer
+beetle.jpg (seed 2024): pzqxsz, xtdsfj, riding a giant beetle across a desert canyon, floating rocks in the sky, facing the viewer
+mushrooms.jpg (seed 42): pzqxsz, xtdsfj, walking through a forest of giant mushrooms, glowing spores in the air, holding her staff
+stonegiant.jpg (seed 42): pzqxsz, xtdsfj, fighting a giant stone creature on a mountain ridge, paper talismans flying around her
+campfire.jpg (seed 2024): pzqxsz, xtdsfj, resting by a campfire at night under an aurora, staff beside her
