@@ -100,6 +100,7 @@ def cmd_start(a):
     from autopilot import live
     live.safe_write(run)
     opened = open_in_browser(live.page(run))
+    run.update(page_opened=opened)  # that tab turns into the final report by itself: no second tab at the end
     out({"ok": True, "run_id": run.id, **_user_part(run.state()),
          "page": str(live.page(run)), "page_opened": opened,
          "page_note": "One page for the whole run: live progress now, the full report at the end.", "run_dir": str(run.dir), "images": len(files),

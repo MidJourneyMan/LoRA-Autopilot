@@ -340,7 +340,10 @@ def cmd_report(a):
     run.mark_done("report")
     from autopilot import live
     live.safe_write(run)
-    _out({"ok": True, "report": str(path), "report_opened": _cli().open_in_browser(path), "model_card": str(run.dir / "final" / "MODEL_CARD.md")})
+    # the page opened at the start reloads into this report on its own; open it only if it never was
+    opened = False if run.state().get("page_opened") else _cli().open_in_browser(path)
+    _out({"ok": True, "report": str(path), "report_opened": opened, "already_open": bool(run.state().get("page_opened")),
+          "model_card": str(run.dir / "final" / "MODEL_CARD.md")})
 
 
 def register(sub):
