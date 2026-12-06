@@ -35,19 +35,24 @@ def _line_svg(series: list[tuple[str, list[tuple[float, float]], str]], w=560, h
     def X(x):
         return pad + (x - x0) / ((x1 - x0) or 1) * (w - pad - 10)
 
+    top = 28  # the legend row sits above the plot, so a label never covers a line
+
     def Y(y):
-        return h - 24 - (y - y0) / (y1 - y0) * (h - 40)
+        return h - 24 - (y - y0) / (y1 - y0) * (h - 24 - top)
 
     out = [f'<svg viewBox="0 0 {w} {h}" width="100%" style="max-width:{w}px">',
            f'<line x1="{pad}" y1="{h-24}" x2="{w-10}" y2="{h-24}" stroke="#262a31"/>',
            f'<text x="{pad}" y="{h-6}">{x0:g}</text><text x="{w-10}" y="{h-6}" text-anchor="end">{x1:g}</text>',
            f'<text x="4" y="14">{_e(ylabel)}</text>']
+    lx = 4 + 7 * len(ylabel) + 24  # legend: after the axis name, left to right
     for name, s, color in series:
         if len(s) < 2:
             continue
         d = " ".join(f"{'M' if i == 0 else 'L'}{X(x):.1f},{Y(y):.1f}" for i, (x, y) in enumerate(s))
         out.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="2"/>')
-        out.append(f'<text x="{X(s[-1][0]) - 4:.1f}" y="{Y(s[-1][1]) - 6:.1f}" text-anchor="end" style="fill:{color}">{_e(name)}</text>')
+        out.append(f'<line x1="{lx}" y1="10" x2="{lx + 16}" y2="10" stroke="{color}" stroke-width="3"/>'
+                   f'<text x="{lx + 22}" y="14" style="fill:{color}">{_e(name)}</text>')
+        lx += 22 + 7 * len(name) + 24
     out.append("</svg>")
     return "".join(out)
 
