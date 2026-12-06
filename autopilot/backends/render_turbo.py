@@ -15,6 +15,9 @@ job.json:
   "baseline": true,
   "loras": [{"id": "step_00400", "path": "....safetensors", "strengths": [1.0]}]
 }
+or, instead of "loras", several LoRAs used together:
+  "mixes": [{"id": "akane_style", "parts": [{"path": "a.safetensors", "strength": 0.8},
+                                            {"path": "b.safetensors", "strength": 1.0}]}]
 
 Writes <out_dir>/<id>/s<strength>_<prompt_id>_<seed>.png (baseline goes in
 <out_dir>/baseline/), skips images that already exist, and prints one JSON
@@ -72,6 +75,8 @@ def main():
     for lora in job.get("loras", []):
         for s in lora.get("strengths", [1.0]):
             pending += len(configs(os.path.join(out_dir, lora["id"]), float(s)))
+    for mix in job.get("mixes", []):
+        pending += len(configs(os.path.join(out_dir, mix["id"]), 1.0))
     if pending == 0:
         print(json.dumps({"ok": True, "images": 0, "note": "all renders already exist", "out_dir": out_dir}))
         return
@@ -121,6 +126,45 @@ def main():
                 written += len(cfgs)
         del state
         torch.cuda.empty_cache()
+
+    # 3) several LoRAs at once ("mixes"): stacked into one network by joining their ranks,
+    #    each part's strength baked into its A matrices. B1·(s1·A1) + B2·(s2·A2) is exactly
+    #    what loading both LoRAs side by side gives. Needs alpha == rank in every part.
+    if job.get("mixes"):
+        if job.get("loras"):
+            raise SystemExit("A job renders either 'loras' or 'mixes', not both.")
+        for mix in job["mixes"]:
+            parts = [(load_file(p["path"]), float(p.get("strength", 1.0))) for p in mix["parts"]]
+            mods = sorted({k[:-len(".lora_A.weight")] for st, _ in parts for k in st if k.endswith(".lora_A.weight")})
+            state = {}
+            for m in mods:
+                A, B = [], []
+                for st, s in parts:
+                    if m + ".lora_A.weight" in st:
+                        A.append(st[m + ".lora_A.weight"].float() * s)
+                        B.append(st[m + ".lora_B.weight"].float())
+                key = m.replace("diffusion_model.", "transformer.")
+                state[key + ".lora_A.weight"] = torch.cat(A, 0).to(torch.bfloat16)
+                state[key + ".lora_B.weight"] = torch.cat(B, 1).to(torch.bfloat16)
+            dim = sum(int(next(v for k, v in st.items() if k.endswith("lora_A.weight")).shape[0]) for st, _ in parts)
+            cfg = NetworkConfig(type="lora", linear=dim, linear_alpha=dim, transformer_only=True)
+            LoRASpecialNetwork.LORA_PREFIX_UNET = "lora_transformer"
+            net = LoRASpecialNetwork(
+                text_encoder=None, unet=sd.model, lora_dim=dim, multiplier=1.0, alpha=dim,
+                train_unet=True, train_text_encoder=False, network_config=cfg, network_type="lora",
+                transformer_only=True, is_transformer=True, target_lin_modules=sd.target_lora_modules)
+            net.apply_to(None, sd.model, apply_text_encoder=False, apply_unet=True)
+            net.force_to(sd.device_torch, dtype=sd.torch_dtype)
+            net._update_torch_multiplier()
+            net.can_merge_in = False
+            sd.network = net
+            net.load_weights(state)
+            cfgs = configs(os.path.join(out_dir, mix["id"]), 1.0)
+            if cfgs:
+                sd.generate_images(cfgs)
+                written += len(cfgs)
+            del parts, state
+            torch.cuda.empty_cache()
 
     print(json.dumps({
         "ok": True,
