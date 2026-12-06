@@ -370,6 +370,10 @@ def cmd_extend(a):
     guard.ensure(run.id)
     run.log("train", f"Training longer: step {plan['from']} to {plan['to']}", a.why or plan["why"],
             source="agent" if a.why else "tool")
+    # a finished report no longer refreshes itself: open the live page again
+    from autopilot import live
+    live.safe_write(run)
+    res["page_opened"] = _cli().open_in_browser(live.page(run))
     _out({"ok": True, **res, "next": "Run: wait. When it finishes: render (only the new checkpoints are drawn), "
                                      "score, look, pick."})
 
