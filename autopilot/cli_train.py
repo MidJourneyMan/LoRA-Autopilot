@@ -328,8 +328,11 @@ MAX_EXTENSIONS = 2
 
 def _extend_plan(run) -> dict | None:
     """{'to': steps, 'why': ...} when the tests say training should continue, else None.
-    It should when the best-scoring checkpoint is the LAST one: the LoRA was still improving."""
+    It should when the best-scoring checkpoint is the LAST one: the LoRA was still improving.
+    Never in the quick preset: it is a test of the loop, kept short on purpose."""
     s = run.state()
+    if (s.get("settings") or {}).get("preset") == "quick":
+        return None
     sc = (s.get("scores") or {}).get("1.00") or {}
     rows = sc.get("checkpoints") or []
     if not rows or sc.get("suggested") != rows[-1]["id"]:
@@ -355,8 +358,8 @@ def cmd_extend(a):
         _fail("A job is still running. Use: wait")
     plan = _extend_plan(run)
     if not plan:
-        _fail("No reason to train longer: the best checkpoint is not the last one (or the limit is reached). "
-              "Pick from the tested checkpoints.")
+        _fail("No reason to train longer: the best checkpoint is not the last one, the limit is reached, "
+              "or this is a quick (test) run, which never trains longer. Pick from the tested checkpoints.")
     if vision.status()["state"] != "down":
         vision.stop()
         time.sleep(3)
@@ -384,7 +387,7 @@ def cmd_extend(a):
     live.safe_write(run)
     res["page_opened"] = _cli().open_in_browser(live.page(run))
     _out({"ok": True, **res, "next": "Run: wait. When it finishes: render (only the new checkpoints are drawn), "
-                                     "score, look, pick."})
+                                     "score, judge_checkpoints, pick."})
 
 
 def cmd_pick(a):

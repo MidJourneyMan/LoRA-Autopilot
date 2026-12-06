@@ -101,7 +101,7 @@ Every setting comes with a reason and follows AI Toolkit's own recommendations. 
 
 Change one value at a time, always with a reason.
 
-If the user asked for a quick demo or a test, use `recommend(preset="quick")` (about 30 minutes of training).
+If the user asked for a quick demo or a test, use `recommend(preset="quick")` (about 30 minutes of training). A quick run tests the loop, not the LoRA: it never trains longer, and its LoRA is usually not learned yet.
 
 ### Several folders at once
 When the user gives several folders, each one is its own run with its own type, trigger and settings (follow what the user said for each). **Call `start` for the first folder and list every other folder in `other_folders`**, e.g. `start(folder="D:\\pics\\akane", type="character", name="Akane", other_folders=[{"folder": "D:\\pics\\moebius", "type": "style"}])`. Prepare it completely (steps 2 to 5) and call `train()` BEFORE you start the next folder: `start` refuses while a folder is half-prepared. `train()` waits in the queue and its answer tells you the exact `start(...)` for the next folder. Repeat until the last folder; its `train()` starts them all, one after another. Call one tool at a time, never two at once. If you lose track, `use_run(name)` goes back to a run. Do all the preparing first: the vision model cannot run while a training is using the GPU. Then they train one after another, and the guardian tests each one, picks its best checkpoint and writes its report. Tell the user the order (`queue` in the train result) and end your turn. If the user asks "is it done?", `status` covers the whole queue.
@@ -109,7 +109,7 @@ When the user gives several folders, each one is its own run with its own type, 
 If `train()` answers `queued: true` for a single folder, another run is using the GPU: tell the user it is in line and end your turn.
 
 ### When the best checkpoint is the last one
-If `score` returns `train_longer`, the LoRA was still improving when training stopped. Call `extend_training()`, then `wait`, `render`, `score`, `look`, and pick as usual. `pick` refuses until then.
+If `score` returns `train_longer`, the LoRA was still improving when training stopped. Call `extend_training()`, then `wait`, `render`, `score`, `judge_checkpoints`, and pick as usual. `pick` refuses until then.
 
 ### 6. Train (step: train)
 `train()`

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>LoRA Autopilot · brief</title>
+<style>
+@page { size: Letter; margin: 0.45in 0.5in; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 8.6pt/1.36 "Segoe UI", system-ui, sans-serif; color: #1b1b1f; }
+header { display: flex; align-items: baseline; gap: 12px; border-bottom: 2px solid #c026d3; padding-bottom: 5px; margin-bottom: 8px; }
+header h1 { font-size: 20pt; margin: 0; letter-spacing: -0.3px; }
+header .tag { font-size: 10pt; font-weight: 600; color: #444; }
+.meta { font-size: 7.8pt; color: #555; margin: -4px 0 8px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 2.75in; gap: 16px; }
+h2 { font-size: 9.6pt; margin: 7px 0 2px; color: #86198f; text-transform: uppercase; letter-spacing: 0.4px; }
+p { margin: 0 0 4px; }
+ul { margin: 0 0 4px; padding-left: 14px; }
+li { margin: 0 0 2px; }
+.steps { font-weight: 600; }
+table { border-collapse: collapse; width: 100%; font-size: 7.9pt; margin: 2px 0 4px; }
+th, td { white-space: nowrap; border-bottom: 1px solid #ddd; padding: 2px 4px; text-align: left; vertical-align: top; }
+th { background: #f5f0f7; }
+figure { margin: 0 0 6px; }
+figure img { width: 100%; display: block; border-radius: 4px; border: 1px solid #ccc; }
+figcaption { font-size: 7.4pt; color: #444; margin-top: 2px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.small { font-size: 7.4pt; color: #555; }
+</style>
+
+<header>
+  <h1>LoRA Autopilot</h1>
+  <span class="tag">Drop in a folder of images. Go to bed. Wake up to a trained, tested Krea 2 LoRA.</span>
+</header>
+<p class="meta">Build with Perplexity · runs on a Dell Pro Max T2 · github.com/MidJourneyMan/lora-autopilot · Apache 2.0</p>
+
+<div class="cols">
+<div>
+  <h2>What it is</h2>
+  <p>A skill and a local MCP server that let the <b>Perplexity Portable Computer</b> agent, running on the local
+  model <b>PPLX 27B</b>, train a LoRA (a small add-on that teaches an image model one character or style)
+  from start to finish. The agent makes every decision a person normally makes, and writes each one down
+  with its reason. Everything runs on the PC.</p>
+
+  <h2>The problem, and who it's for</h2>
+  <p>Training a good LoRA is a night of small judgment calls: which images to drop, how to caption them, which
+  settings fit, what to do when training fails, and which of twenty checkpoints is actually best. Most people
+  skip the hard parts: they keep every image, use default settings and ship the last checkpoint. The tools
+  exist; the judgment is what's missing.</p>
+  <p><b>For</b> artists, studios and creators who want a model of their own character or style, made from their
+  own images, without learning to train one and without uploading their work anywhere.</p>
+
+  <h2>How it works</h2>
+  <p class="steps">Understand → Curate → Caption → Settings → Train → Test → Decide → Report</p>
+  <ul>
+    <li><b>The agent decides, the tools measure.</b> Perplexity picks the type, trigger word, images to drop,
+      caption fixes, settings, retries and the final checkpoint. The tools give it facts: duplicates,
+      sharpness, free GPU memory, loss, and scores against the base model.</li>
+    <li><b>It tests like a person would.</b> Every checkpoint is drawn on Krea 2 Turbo next to the base model
+      (same prompts, same seeds), scored for likeness, prompt-following and leak, and rated by a vision model.
+      If the best checkpoint is the last one, the LoRA was still learning, so it <b>trains longer</b> and tests again.</li>
+    <li><b>It tests the trigger word.</b> It draws 6 made-up words with the base model and keeps the one that
+      means the least.</li>
+    <li><b>It always finishes.</b> Tools answer in under 90 seconds and continue in parts; training runs in the
+      background. If the agent goes quiet, a guardian finishes the run with the same rules and says so.</li>
+    <li><b>You can check its work.</b> One HTML report: every decision and reason, the loss curve, the scores,
+      and every test image with zoom, wipe and flicker tools.</li>
+    <li><b>Batch: several folders, one night.</b> Give it several folders in one request. Each gets its own
+      type, settings, LoRA and report. They train one after another, and the next starts on its own.</li>
+  </ul>
+
+  <h2>Results</h2>
+  <table>
+    <tr><th>Run</th><th>Images</th><th>Tested</th><th>Picked</th><th>Likeness*</th><th>Prompts*</th><th>Time</th></tr>
+    <tr><td>Akane (character)</td><td>10</td><td>22 ckpt</td><td>step 2100</td><td>+0.29</td><td>−0.05</td><td>4.2 h</td></tr>
+    <tr><td>Style set</td><td>31</td><td>15 ckpt</td><td>step 7000</td><td>+0.14</td><td>−0.02</td><td>12.1 h</td></tr>
+    <tr><td>Quick test</td><td>10</td><td>5 ckpt</td><td>step 400</td><td>−0.01</td><td>−0.01</td><td>43 min</td></tr>
+  </table>
+  <p class="small">* compared with the base model, same prompts and seeds. The quick test only checks the loop (about 30 min): its LoRA is not learned yet.</p>
+  <p>Both overnight LoRAs were given in one request. Perplexity prepared both; its turn ended during training,
+  and the guardian took over: it saw Akane still improving, trained longer twice, picked step 2100, then
+  started the style run on its own. Both were done by morning with no one at the PC.</p>
+
+</div>
+
+<div>
+  <figure><img src="start.png">
+    <figcaption>One sentence starts it. Perplexity, on the local model, tests trigger words.</figcaption></figure>
+  <figure><img src="train_longer.png">
+    <figcaption>29 minutes later it reads its own test results and decides to train longer.</figcaption></figure>
+  <div class="pair">
+    <figure><img src="../../examples/gallery/akane/portrait.jpg"></figure>
+    <figure><img src="../../examples/gallery/akane_style/cliff.jpg"></figure>
+  </div>
+  <figcaption>The overnight LoRAs on Krea 2 Turbo: Akane alone, and Akane mixed with the style LoRA.</figcaption>
+  <h2>How it runs</h2>
+  <ul>
+    <li><b>System:</b> Dell Pro Max T2, NVIDIA RTX PRO 6000 (96 GB), Windows 11. Perplexity's model (about 45 GB)
+      and the training (about 32 GB) share the one GPU.</li>
+    <li><b>Agent:</b> Perplexity Portable Computer in Local mode with PPLX 27B, through a skill and a local MCP
+      server (33 tools).</li>
+    <li><b>Tools, all local:</b> Qwen 4 via llama.cpp (vision) · AI Toolkit on Krea 2 Raw (training) ·
+      Krea 2 Turbo (test images) · SigLIP 2 + DINOv2 (scores).</li>
+    <li><b>Off-device: nothing.</b> Models are downloaded once at install. No image, caption or LoRA leaves the PC.</li>
+  </ul>
+  <p class="small">Code: Apache 2.0. Krea 2 weights are not included and are under the Krea 2 Community License.</p>
+</div>
+</div>
+</html>

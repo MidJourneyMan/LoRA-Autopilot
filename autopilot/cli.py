@@ -51,7 +51,8 @@ def _resolve_image(run: runs.Run, ref: str) -> Path:
     p = run.dataset / Path(ref).name
     if p.exists():
         return p
-    fail(f"No image named {ref!r} in the working dataset.")
+    fail(f"No image named {ref!r} in the working dataset. look only sees the training images; "
+         "to rate the test renders use judge_checkpoints.")
 
 
 def _sheets(run: runs.Run) -> list[Path]:

@@ -11,6 +11,10 @@ is actually best. Most people skip the hard parts. They keep every image, use de
 and ship the last checkpoint, which is often overcooked. The tools exist; the judgment is
 what's missing.
 
+**Who it's for:** artists, studios and creators who want a model of their own character or
+style, made from their own images, without learning to train one, and without uploading their
+work anywhere.
+
 ## The idea
 
 Give that judgment to the **Perplexity Portable Computer** agent, running locally with PPLX 27B,
@@ -57,10 +61,15 @@ improving, trained longer twice (1400 → 2100 → 3150 steps), found 2100 best,
 and started the style run on its own. The style run also kept improving, trained longer once
 (5000 → 7500 steps) and picked 7000. Both LoRAs were finished by morning with no one at the PC.
 
-## Built with
+## How it runs
 
-Perplexity Portable Computer (Local mode, PPLX 27B) through a skill and a local MCP server ·
-Qwen 4 via llama.cpp (vision) · AI Toolkit on Krea 2 Raw (training) · Krea 2 Turbo (testing) ·
-SigLIP 2 + DINOv2 (scores) · Python, Windows, one RTX PRO 6000.
+- **System:** Dell Pro Max T2 with one NVIDIA RTX PRO 6000 (96 GB), Windows 11. Perplexity's model
+  (about 45 GB) and the training (about 32 GB) share the one GPU.
+- **The agent:** Perplexity Portable Computer in Local mode, with the local model **PPLX 27B**. It
+  reaches the tools through a skill and a local MCP server (33 tools).
+- **The tools, all local:** Qwen 4 via llama.cpp (vision: looks, captions, judges) · AI Toolkit on
+  Krea 2 Raw (training) · Krea 2 Turbo (test renders) · SigLIP 2 + DINOv2 (scores).
+- **Off-device:** nothing. The models are downloaded once at install; after that every step,
+  including the agent's own thinking, runs on the PC. No image, caption or LoRA leaves it.
 
 Code: Apache 2.0. Krea 2 weights: Krea 2 Community License, not included.
