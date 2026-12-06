@@ -133,14 +133,21 @@ def cmd_train(a):
     from autopilot import queue
     name = lora["name"]
     if not a.from_queue and not attempts:
+        left = queue.pending()
+        if left and not a.later:
+            a.later = True  # folders of this request are not prepared yet: hold, do not start
         if a.later:
             pos = queue.enqueue(run, held=True)
             run.mark_done("settings")
             run.log("train", f"In the training queue (number {pos})",
                     "More folders are being prepared; training starts when the last one is ready.", source="tool")
-            _out({"ok": True, "queued": True, "position": pos,
-                  "next": "Prepare the next folder: start(folder=...) and its steps up to settings. For the LAST "
-                          "folder call train() without later: then every queued run trains, one after another."})
+            left = queue.pending()
+            _out({"ok": True, "queued": True, "position": pos, "training_starts": "after the last folder is prepared",
+                  **({"folders_left": [m["folder"] for m in left]} if left else {}),
+                  "next": (f"Now prepare the next folder of this request: {queue.next_call(left[0])}, then the "
+                           "same steps up to train()." if left else
+                           "Prepare the next folder: start(folder=...) and its steps up to settings. For the LAST "
+                           "folder call train() without later: then every queued run trains, one after another.")})
         o = queue.owner(exclude=run.id)
         ahead = [r for r in queue.waiting() if r.id != run.id]
         if o or ahead:

@@ -83,7 +83,16 @@ def cmd_start(a):
             fail(f"type must be one of {captions.TYPES}")
     if "trigger" in user:
         user["trigger"] = user["trigger"].lower()
+    more = None
+    if a.more:
+        try:
+            more = [m if isinstance(m, dict) else {"folder": str(m)} for m in json.loads(a.more)]
+            assert all(m.get("folder") for m in more)
+        except Exception:
+            fail('--more must be a JSON list like [{"folder": "D:\\pics\\b", "type": "style"}]')
     run = runs.create(src, note=a.note or "", name=user.get("name"), kind=user.get("type"))
+    from autopilot import queue as _q
+    _q.started_folder(str(src), more)
     for p in files:
         shutil.copy2(p, run.dataset / p.name)  # originals are never touched
     scan = images.scan(run.dataset)
@@ -101,7 +110,11 @@ def cmd_start(a):
     live.safe_write(run)
     opened = open_in_browser(live.page(run))
     run.update(page_opened=opened)  # that tab turns into the final report by itself: no second tab at the end
+    _left = _q.pending()
     out({"ok": True, "run_id": run.id, **_user_part(run.state()),
+         **({"other_folders_after_this": [m["folder"] for m in _left],
+             "batch_note": "Prepare this folder up to settings, then train(): it waits in the queue while the other "
+                           "folders are prepared; train() names the next one."} if _left else {}),
          "page": str(live.page(run)), "page_opened": opened,
          "page_note": "One page for the whole run: live progress now, the full report at the end.", "run_dir": str(run.dir), "images": len(files),
          "contact_sheets": [str(p) for p in sheets], "scan": _scan_summary(scan, False),
@@ -621,6 +634,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("start", help="Start a run from an image folder")
     p.add_argument("folder"); p.add_argument("--note", help="the user's wishes, in their words")
     p.add_argument("--trigger"); p.add_argument("--name"); p.add_argument("--type")
+    p.add_argument("--more", help="JSON list of the request's other folders: [{folder, type, name, trigger, note}]")
     p.set_defaults(fn=cmd_start)
 
     sub.add_parser("status", help="Where the run is and what's next").set_defaults(fn=cmd_status)

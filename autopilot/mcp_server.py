@@ -62,13 +62,17 @@ def how_to_use() -> str:
 
 
 @server.tool()
-def start(folder: str, trigger: str = "", name: str = "", type: str = "", note: str = "") -> str:
+def start(folder: str, trigger: str = "", name: str = "", type: str = "", note: str = "",
+          other_folders: list[dict] | None = None) -> str:
     """Start a new run from a folder of images. Makes a working copy (the original folder is never
     changed), scans it and builds contact sheets. Returns the run id and a scan summary.
     Pass only what the USER asked for: `trigger`, `name`, `type` (style | character | hybrid | object; hybrid = character + style) and
-    `note` (their wishes in their own words). Whatever the user fixes is kept; you decide the rest."""
+    `note` (their wishes in their own words). Whatever the user fixes is kept; you decide the rest.
+    SEVERAL FOLDERS in one request: start the first one and list ALL the others in `other_folders`,
+    each as {"folder": ..., and only what the user said for it: "type", "name", "trigger", "note"}.
+    Then trainings wait until every folder is prepared, and `train` tells you which folder is next."""
     return _run("start", folder, *_opt("--trigger", trigger), *_opt("--name", name), *_opt("--type", type),
-                *_opt("--note", note))
+                *_opt("--note", note), *_opt("--more", json.dumps(other_folders) if other_folders else ""))
 
 
 @server.tool()

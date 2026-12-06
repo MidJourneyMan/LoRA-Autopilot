@@ -83,3 +83,60 @@ def describe(exclude: str | None = None) -> list[str]:
         held = " (still being prepared)" if r.state()["queued"].get("held") else ""
         lines.append(f"{r.state()['lora'].get('name') or r.id}: waiting, number {i} in line{held}")
     return lines
+
+
+# ---------------------------------------------------------------- a request with several folders
+# `start` gets every folder of the user's request at once. The folders not started yet are
+# "pending": while any is pending, `train` holds the prepared run instead of starting it, so the
+# vision model is still free to prepare the next folder.
+
+BATCH_MAX_AGE = 6 * 3600
+
+
+def _batch_file():
+    return config.runs_dir() / "batch.json"
+
+
+def pending() -> list:
+    import json
+    try:
+        b = json.loads(_batch_file().read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    if time.time() - b.get("time", 0) > BATCH_MAX_AGE:
+        return []
+    return b.get("pending", [])
+
+
+def set_pending(items: list) -> None:
+    import json
+    f = _batch_file()
+    if items:
+        f.write_text(json.dumps({"time": time.time(), "pending": items}, indent=1), encoding="utf-8")
+    else:
+        f.unlink(missing_ok=True)
+
+
+def _same(a: str, b: str) -> bool:
+    from pathlib import Path
+    try:
+        return Path(a).expanduser().resolve() == Path(b).expanduser().resolve()
+    except Exception:
+        return a.strip().lower() == b.strip().lower()
+
+
+def started_folder(folder: str, more: list | None) -> None:
+    """Called by `start`: `more` = the other folders of this request (a new batch), or None."""
+    if more is not None:
+        set_pending([m for m in more if not _same(m["folder"], folder)])
+        return
+    left = [m for m in pending() if not _same(m["folder"], folder)]
+    if len(left) == len(pending()):
+        set_pending([])  # a folder outside the batch: a new request, the old batch is over
+    else:
+        set_pending(left)
+
+
+def next_call(m: dict) -> str:
+    args = [f'folder="{m["folder"]}"'] + [f'{k}="{m[k]}"' for k in ("type", "name", "trigger", "note") if m.get(k)]
+    return "start(" + ", ".join(args) + ")"
