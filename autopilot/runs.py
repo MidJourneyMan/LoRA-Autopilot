@@ -77,31 +77,74 @@ class Run:
 
     # ---------- state ----------
     def state(self) -> dict:
-        with open(self.dir / "state.json", "r", encoding="utf-8") as f:
-            return json.load(f)
+        for i in range(50):  # a writer may be replacing the file this very moment
+            try:
+                with open(self.dir / "state.json", "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except (PermissionError, json.JSONDecodeError):
+                if i == 49:
+                    raise
+                time.sleep(0.1)
 
     def save_state(self, state: dict) -> None:
         state["updated"] = _now()
-        tmp = self.dir / "state.json.tmp"
+        # a temp file of its own: two writers sharing one temp file once left a broken state.json
+        tmp = self.dir / f"state.{os.getpid()}.{time.time_ns()}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(state, f, indent=2, ensure_ascii=False)
-        os.replace(tmp, self.dir / "state.json")
+        for i in range(50):
+            try:
+                os.replace(tmp, self.dir / "state.json")
+                return
+            except PermissionError:  # Windows: a reader has the file open for a moment
+                if i == 49:
+                    tmp.unlink(missing_ok=True)
+                    raise
+                time.sleep(0.1)
+
+    def _lock(self):
+        """One read-change-write at a time across processes (the agent's tool calls can overlap)."""
+        run = self
+
+        class Lock:
+            def __enter__(self):
+                f = run.dir / "state.lock"
+                for _ in range(300):
+                    try:
+                        self.fd = os.open(f, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                        return self
+                    except FileExistsError:
+                        try:
+                            if time.time() - f.stat().st_mtime > 30:  # left by a crashed process
+                                f.unlink(missing_ok=True)
+                        except FileNotFoundError:
+                            pass
+                        time.sleep(0.05)
+                raise TimeoutError("state.json stayed locked for 15 s")
+
+            def __exit__(self, *exc):
+                os.close(self.fd)
+                (run.dir / "state.lock").unlink(missing_ok=True)
+
+        return Lock()
 
     def update(self, **fields) -> dict:
-        s = self.state()
-        for k, v in fields.items():
-            if isinstance(v, dict) and isinstance(s.get(k), dict):
-                s[k].update(v)
-            else:
-                s[k] = v
-        self.save_state(s)
+        with self._lock():
+            s = self.state()
+            for k, v in fields.items():
+                if isinstance(v, dict) and isinstance(s.get(k), dict):
+                    s[k].update(v)
+                else:
+                    s[k] = v
+            self.save_state(s)
         return s
 
     def mark_done(self, step: str) -> None:
-        s = self.state()
-        if step not in s["steps_done"]:
-            s["steps_done"].append(step)
-        self.save_state(s)
+        with self._lock():
+            s = self.state()
+            if step not in s["steps_done"]:
+                s["steps_done"].append(step)
+            self.save_state(s)
 
     # ---------- decision log ----------
     def log(self, step: str, decision: str, why: str = "", source: str = "agent", **extra) -> dict:

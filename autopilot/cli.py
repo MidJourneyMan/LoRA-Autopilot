@@ -69,10 +69,41 @@ def _scan_summary(scan: dict, details: bool) -> dict:
 
 # ---------------------------------------------------------------- commands
 
+UNFINISHED_PREP_HOURS = 2
+
+
+def _unfinished_prep():
+    """The current run, if it is still being prepared (not yet sent to training) and was worked on recently.
+    Folders are prepared one at a time: the tools act on the current run and the vision model is needed."""
+    from autopilot import queue, train
+    try:
+        run = runs.current()
+        s = run.state()
+    except Exception:
+        return None
+    if queue.finished(s) or s.get("queued") or train.latest_attempt(run.dir):
+        return None
+    try:
+        age = _time.time() - (run.dir / "log.jsonl").stat().st_mtime
+    except FileNotFoundError:
+        return None
+    return run if age < UNFINISHED_PREP_HOURS * 3600 else None
+
+
 def cmd_start(a):
     src = Path(a.folder).expanduser().resolve()
     if not src.is_dir():
         fail(f"Folder not found: {src}")
+    busy = _unfinished_prep()
+    if busy and not a.replace_unfinished:
+        nm = busy.state()["lora"].get("name") or busy.id
+        fail(f"Finish preparing {nm} first: its next step is {busy.next_step()}. Prepare one folder at a time, up to "
+             f"and including train(); then start the next folder. (Only if the user asked to drop {nm}: "
+             "start again with replace_unfinished=true.)", unfinished_run=busy.id, next_step=busy.next_step())
+    if busy and a.replace_unfinished:
+        busy.update(stopped_by_user=True)
+        busy.log(busy.next_step() or "start", "Dropped before training", "A new folder was started in its place.",
+                 source="agent")
     files = images.list_images(src)
     if not files:
         fail(f"No images found in {src}")
@@ -188,6 +219,20 @@ def _plain_status(run, s, nxt) -> str:
     if j and j.get("kind") == "render":
         return f"Not yet. {name}: training is done; every checkpoint is being tested on Krea 2 Turbo. Live page: {page}"
     return f"Not yet. {name}: next step is {nxt}. Live page: {page}"
+
+
+def cmd_use(a):
+    """Go back to an existing run, e.g. one left half-prepared."""
+    from autopilot import queue
+    want = a.which.strip().lower()
+    hits = [r for r in queue._runs() if want in (r.id.lower(), (r.state()["lora"].get("name") or "").lower())
+            or want == r.id.lower().split("_", 1)[-1]]
+    hits = [r for r in hits if not queue.finished(r.state())] or hits
+    if not hits:
+        fail(f"No run matches {a.which!r}.", runs=[r.id for r in queue._runs()])
+    r = hits[-1]
+    runs.set_current(r.id)
+    out({"ok": True, "run_id": r.id, "lora": r.state()["lora"], "next_step": r.next_step()})
 
 
 def cmd_status(a):
@@ -637,7 +682,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("folder"); p.add_argument("--note", help="the user's wishes, in their words")
     p.add_argument("--trigger"); p.add_argument("--name"); p.add_argument("--type")
     p.add_argument("--more", help="JSON list of the request's other folders: [{folder, type, name, trigger, note}]")
+    p.add_argument("--replace-unfinished", action="store_true", help="drop the run still being prepared")
     p.set_defaults(fn=cmd_start)
+
+    p = sub.add_parser("use", help="Make an existing run the current one (by id or name)")
+    p.add_argument("which"); p.set_defaults(fn=cmd_use)
 
     sub.add_parser("status", help="Where the run is and what's next").set_defaults(fn=cmd_status)
     sub.add_parser("page", help="Rewrite the run page (report.html)").set_defaults(fn=cmd_page)

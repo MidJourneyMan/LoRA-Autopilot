@@ -63,7 +63,7 @@ def how_to_use() -> str:
 
 @server.tool()
 def start(folder: str, trigger: str = "", name: str = "", type: str = "", note: str = "",
-          other_folders: list[dict] | None = None) -> str:
+          other_folders: list[dict] | None = None, replace_unfinished: bool = False) -> str:
     """Start a new run from a folder of images. Makes a working copy (the original folder is never
     changed), scans it and builds contact sheets. Returns the run id and a scan summary.
     Pass only what the USER asked for: `trigger`, `name`, `type` (style | character | hybrid | object; hybrid = character + style) and
@@ -72,7 +72,15 @@ def start(folder: str, trigger: str = "", name: str = "", type: str = "", note: 
     each as {"folder": ..., and only what the user said for it: "type", "name", "trigger", "note"}.
     Then trainings wait until every folder is prepared, and `train` tells you which folder is next."""
     return _run("start", folder, *_opt("--trigger", trigger), *_opt("--name", name), *_opt("--type", type),
-                *_opt("--note", note), *_opt("--more", json.dumps(other_folders) if other_folders else ""))
+                *_opt("--note", note), *_opt("--more", json.dumps(other_folders) if other_folders else ""),
+                *_opt("--replace-unfinished", replace_unfinished))
+
+
+@server.tool()
+def use_run(which: str) -> str:
+    """Go back to an existing run (its id or LoRA name), e.g. one that is still being prepared. Every other
+    tool then works on it."""
+    return _run("use", which)
 
 
 @server.tool()
