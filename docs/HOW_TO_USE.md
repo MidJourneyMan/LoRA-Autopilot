@@ -18,7 +18,7 @@ That is enough. Everything else is optional.
 |---|---|
 | **type** | What the LoRA learns (see below). |
 | **name** | The LoRA's name, e.g. "Akane". It goes in the folder and file names. |
-| **trigger** | The word that switches the LoRA on in a prompt. Best as a made-up word, e.g. "aknvra". |
+| **trigger** | The word that switches the LoRA on in a prompt. Best as a made-up word with no vowels, e.g. "zkrvt": a word with vowels sounds like a language and already means something to the model. |
 | **note** | Anything else, in your own words, e.g. "keep the red outfit", "this is a test, use the quick preset". |
 
 Whatever you choose is kept. The agent decides only what you leave open.

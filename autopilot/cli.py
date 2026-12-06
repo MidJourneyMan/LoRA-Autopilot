@@ -268,6 +268,16 @@ def cmd_look(a):
     out({"ok": True, "looked_at": shown, "answer": answer})
 
 
+VOWELS = "aeiouy"
+
+
+def _consonant_word(n: int = 6) -> str:
+    """A made-up trigger with no vowels, e.g. 'zkrvtm'."""
+    import random
+    letters = "bcdfghjklmnpqrstvwxz"
+    return "".join(random.choice(letters) for _ in range(n))
+
+
 def cmd_set(a):
     run = runs.get(a.run)
     s = run.state()
@@ -292,8 +302,15 @@ def cmd_set(a):
         t = changes["trigger"].lower()
         name_words = [w.lower() for w in re.split(r"[^A-Za-z0-9]+", changes.get("name") or lora.get("name") or "") if w]
         if t in name_words or t == "".join(name_words):
-            fail(f"Trigger {t!r} is the LoRA name. Use a made-up word of 5 to 8 letters that is not a real "
-                 "word or name (e.g. 'zqvelt'), so the base model has no meaning for it yet.")
+            fail(f"Trigger {t!r} is the LoRA name. Use a made-up word of 5 to 8 consonants, no vowels "
+                 f"(e.g. {_consonant_word()!r}), so the base model has no meaning for it yet.")
+        bad = sorted(set(t) & set(VOWELS))
+        if bad or not t.isalpha() or not 4 <= len(t) <= 8:
+            fail(f"Trigger {t!r} must be 4 to 8 letters with no vowels ({', '.join(VOWELS)}). A word with vowels "
+                 "sounds like a language (e.g. Japanese), and the base model already draws something for it: "
+                 "a tested 'kzura' alone produced anime girls. Consonants only carry no meaning. "
+                 f"For example: {_consonant_word()!r} or {_consonant_word()!r}.")
+        changes["trigger"] = t
     if not changes and all(lora.values()):
         run.mark_done("understand")
         out({"ok": True, "lora": lora, "note": "Everything was already set by the user.", "next_step": run.next_step()})

@@ -24,7 +24,7 @@ Every tool returns one JSON object. Read `ok` first; if it is false, read `error
 4. **If the user asks how this works or what they can choose, call `how_to_use` and answer from it in plain words.** **If the user asks "is it done?" or "how is it going?", call `status` and give them its `tell_user` text (or `last_run.result` when no run is going).** If the run is not done, keep working after answering. **If you lose track, call `status`.** It says which step is next. If a session restarts, `status` lets you continue the same run.
 5. **The user's choices win.** A trigger, name, type or note the user gave is never changed (see step 1).
 6. **Never stop before the report is built.** The one exception is below (bad images, before training). A run takes hours and one task is meant to cover all of it. While training or rendering runs, keep calling `wait`, as many times as it takes. Never end your turn early, never say the run "can't finish in one session", never ask the user to come back or to say "continue". (A guardian finishes the run if you are cut off, but the decisions are your job.)
-7. **Use a made-up trigger word** (when the user did not give one): 5 to 8 lowercase letters that aren't a real word or name, like `zqvelt` or `mrkvon`. Never use names of real people, brands, studios or existing characters, even if the vision model suggests one.
+7. **Use a made-up trigger word** (when the user did not give one): 5 to 8 lowercase consonants, **no vowels (a e i o u y)**, like `zqvlt` or `mrkvn`. A word with vowels sounds like a language and the base model already draws something for it; consonants alone mean nothing. The tool refuses vowels. Never use names of real people, brands, studios or existing characters, even if the vision model suggests one.
 
 ## Workflow
 
@@ -52,7 +52,7 @@ Decide the type:
 
 Then set it, with the evidence:
 
-`set_lora(type="style", trigger="zqvelt", name="Teal Flash", why="All 18 images share teal shadows and hard on-camera flash, subjects all differ (portraits, street, food), so this is a style LoRA.")`
+`set_lora(type="style", trigger="zqvlt", name="Teal Flash", why="All 18 images share teal shadows and hard on-camera flash, subjects all differ (portraits, street, food), so this is a style LoRA.")`
 
 ### 3. Curate (step: curate)
 Remove what would hurt training. Drop an image when it is:
@@ -82,7 +82,7 @@ This writes a caption for every image using rules for the type (style captions d
 
 Then read them all with `captions()`. Fix any caption that names the style (for a style or hybrid LoRA), misses the art style at the end (for a character or object LoRA), describes the character's fixed traits (for a character or hybrid LoRA), is wrong about the image, or is under 15 words:
 
-`set_caption(image="4", text="zqvelt, a man in a yellow raincoat stands at a bus stop at night, rain on the pavement, medium shot", why="Original caption called it 'a teal-toned photo', which names the style.")`
+`set_caption(image="4", text="zqvlt, a man in a yellow raincoat stands at a bus stop at night, rain on the pavement, medium shot", why="Original caption called it 'a teal-toned photo', which names the style.")`
 
 When the captions are good: `done(step="caption", why="33 captions checked; rewrote 2 that named the style.")`
 
@@ -123,7 +123,7 @@ This stops the vision model, checks GPU memory and starts training in the backgr
 ### 7. Test (step: evaluate)
 Optionally add up to 4 test prompts of your own that fit this LoRA (for a style: subjects not in the training set; for a character: new outfits and places):
 
-`add_test_prompt(text="zqvelt, an astronaut repairing a satellite above Earth", why="Tests the style on a subject far from the training set.")`
+`add_test_prompt(text="zqvlt, an astronaut repairing a satellite above Earth", why="Tests the style on a subject far from the training set.")`
 
 Then render every checkpoint on Krea 2 Turbo, plus the base model without the LoRA, with fixed prompts and seeds: `render()`, then `wait()` until `event` is `done`.
 
