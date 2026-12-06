@@ -49,11 +49,13 @@ a reason for every decision. Nothing leaves the PC.
 | Run | Type | Images | Checkpoints tested | Picked | vs. base model |
 |---|---|---|---|---|---|
 | Akane | character | 10 | 22 | step 2100 | likeness +0.292, prompt-following −0.045 |
+| Style set | style | 31 | 15 | step 7000 | style likeness +0.135, prompt-following −0.021 |
 
 Akane and a 31-image style set were given in one request. Perplexity prepared both, then its
 turn ended during training. The guardian took over: it tested Akane, saw the LoRA was still
 improving, trained longer twice (1400 → 2100 → 3150 steps), found 2100 best, wrote the report,
-and started the style run on its own.
+and started the style run on its own. The style run also kept improving, trained longer once
+(5000 → 7500 steps) and picked 7000. Both LoRAs were finished by morning with no one at the PC.
 
 ## Built with
 
