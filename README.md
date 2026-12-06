@@ -10,13 +10,13 @@ reason. Everything runs on your own PC. No cloud, no uploads.
 
 | Step | What the agent decides |
 |---|---|
-| 1 · Understand | Looks at the whole set: style, character, character + style, or object? Picks a trigger word and a name. |
-| 2 · Curate | Drops duplicates, blurry and off-target images, crops watermarks. Moves them aside, never deletes. |
+| 1 · Understand | Looks at the whole set: style, character, character + style, or object? Picks a name. **Tests the trigger word**: draws 6 made-up words with the base model and keeps the one that means the least to it. |
+| 2 · Curate | Drops duplicates, blurry and off-target images, crops watermarks. Moves them aside, never deletes. In small sets (under 15 images) it only drops what the scan proves bad. |
 | 3 · Caption | Captions every image with a local vision model, then reads and fixes them. |
 | 4 · Settings | Rank, learning rate, steps and batch size for this dataset and this GPU, each with a reason. |
 | 5 · Train | Trains on **Krea 2 Raw** with AI Toolkit. Reads the errors and retries if something fails. |
-| 6 · Test | Renders every checkpoint on **Krea 2 Turbo** next to the base model with the same prompts and seeds, measures likeness, prompt-following and leak, and looks at the images. |
-| 7 · Decide | Picks the best checkpoint, not the last one. |
+| 6 · Test | Renders every checkpoint on **Krea 2 Turbo** next to the base model with the same prompts and seeds, measures likeness, prompt-following and leak, and looks at the images. If the best checkpoint is the last one, the LoRA was still improving: it **trains longer** (+50%, at most 2 times) and tests again. |
+| 7 · Decide | Picks the best checkpoint, not the last one. Choosing another than the top-scored one needs a reason taken from the images. |
 | 8 · Report | One HTML page with every decision, every test image (with zoom, wipe and flicker tools) and a model card. |
 
 The same page is live while the run goes (it refreshes every 15 seconds) and becomes the final
@@ -34,17 +34,25 @@ a LoRA and a report:
   checkpoint if it stops.
 - **The guardian.** If the agent is silent for 15 minutes with work left, a small watcher
   finishes the run with the same rules: it retries a failed training (smaller batch on
-  out-of-memory, lower learning rate on NaN), renders, scores, picks and writes the report. The
-  report says which decisions it made. The agent can take back control at any time.
+  out-of-memory, lower learning rate on NaN), renders, scores, trains longer when needed, picks
+  and writes the report. The report says which decisions it made. The agent can take back
+  control at any time.
 
 You can ask Perplexity **"is it done?"** at any time.
+
+## Several folders, one night
+
+Give it several folders in one request, each with its own type. The agent prepares them one at a
+time (understand, curate, caption, settings), then they train one after another, in the order you
+gave them. When one finishes, the next starts on its own. Every folder gets its own LoRA and
+report.
 
 ## How it fits together
 
 ```
 Perplexity Portable Computer (Local mode, PPLX 27B)
   └─ skill: lora-autopilot (SKILL.md: the steps, the rules, when to call what)
-  └─ MCP server: autopilot-mcp (29 tools, runs outside the sandbox)
+  └─ MCP server: autopilot-mcp (33 tools, runs outside the sandbox)
        └─ autopilot CLI (the same tools from a terminal)
             ├─ Qwen 4 vision model via llama.cpp: looks, captions, judges test images
             ├─ AI Toolkit: trains on Krea 2 Raw

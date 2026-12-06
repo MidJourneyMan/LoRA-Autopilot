@@ -18,7 +18,7 @@ That is enough. Everything else is optional.
 |---|---|
 | **type** | What the LoRA learns (see below). |
 | **name** | The LoRA's name, e.g. "Akane". It goes in the folder and file names. |
-| **trigger** | The word that switches the LoRA on in a prompt. Best as a made-up word with no vowels, e.g. "zkrvt": a word with vowels sounds like a language and already means something to the model. |
+| **trigger** | The word that switches the LoRA on in a prompt. Leave it open and the agent tests it for you: it draws 6 made-up words with the base model and keeps the one that means the least, so the LoRA starts from a clean word. Even made-up words can mean something to the model. |
 | **note** | Anything else, in your own words, e.g. "keep the red outfit", "this is a test, use the quick preset". |
 
 Whatever you choose is kept. The agent decides only what you leave open.
@@ -40,9 +40,9 @@ Example:
 
 > Make LoRAs from C:\Pictures\Akane (character) and C:\Pictures\Desert (style).
 
-Each folder becomes its own LoRA, with its own type, name and trigger. The agent prepares all
-of them first (a few minutes each), then they train one after another overnight. Every one
-gets its own report. Asking "is it done?" lists them all.
+Each folder becomes its own LoRA, with its own type, name and trigger. The agent prepares them
+one at a time (a few minutes each), then they train one after another overnight, in the order
+you gave them. Every one gets its own report. Asking "is it done?" lists them all.
 
 If you start a new folder while another one is training, it waits in line and starts on its own.
 
@@ -57,11 +57,17 @@ Before training starts, the agent checks the images. If there are too few usable
 most are blurry, tiny or broken, or the folder mixes different people, it stops right away and
 tells you what to fix. The report shows the problem images. No GPU time is wasted.
 
+With fewer than 15 images, every image counts: the agent only removes images the scan proves bad
+(duplicates, much softer than the rest, too small, unreadable). A busy background or a different
+look is described in the captions instead.
+
 ## While it runs
 
 - A page opens in your browser and updates every 15 seconds. Click the tabs to see each step.
 - Ask Perplexity **"is it done?"** at any time.
 - If Perplexity stops talking, the run still finishes on its own (the guardian takes over after 15 minutes).
+- If the best checkpoint is the last one, the LoRA was still improving, so it trains longer
+  (+50%, at most 2 times) and tests again. A run can take longer than planned; it always ends.
 
 ## When it is done
 

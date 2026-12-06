@@ -27,7 +27,12 @@ a reason for every decision. Nothing leaves the PC.
   against the base model.
 - **It tests like a person would.** Every checkpoint is rendered on Krea 2 Turbo next to the base
   model with the same prompts and seeds, scored, and looked at. The pick is the best balance
-  of likeness and flexibility, not the last step.
+  of likeness and flexibility, not the last step. If the best one is the last one, the LoRA
+  was still improving: it trains longer and tests again (at most twice).
+- **It tests the trigger word too.** Even made-up words mean something to the model. Before
+  captioning, it draws 6 candidates with the base model and keeps the one that means the least.
+- **Several folders, one night.** Each folder gets its own type and settings; they are prepared
+  one at a time and train one after another.
 - **It always finishes.** A chat agent's turn is minutes long; a run is hours long. Tools answer
   within 90 seconds and continue in parts. Jobs run in the background and survive restarts. If
   the agent goes quiet, a guardian finishes the run with the same rules and says so in the
@@ -43,11 +48,12 @@ a reason for every decision. Nothing leaves the PC.
 
 | Run | Type | Images | Checkpoints tested | Picked | vs. base model |
 |---|---|---|---|---|---|
-| Neon Ronin | style | 57 | 8 | step 1500 | likeness +0.13, prompt-following −0.02 |
-| Akane | character + style | 10 | 20 | step 1600 | likeness +0.31, prompt-following −0.06 |
+| Akane | character | 10 | 22 | step 2100 | likeness +0.292, prompt-following −0.045 |
 
-In the Akane run, Perplexity's turn ended during training; the guardian took over and finished
-testing, the pick and the report on its own.
+Akane and a 31-image style set were given in one request. Perplexity prepared both, then its
+turn ended during training. The guardian took over: it tested Akane, saw the LoRA was still
+improving, trained longer twice (1400 → 2100 → 3150 steps), found 2100 best, wrote the report,
+and started the style run on its own.
 
 ## Built with
 
