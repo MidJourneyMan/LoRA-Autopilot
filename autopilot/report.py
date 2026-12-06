@@ -87,7 +87,13 @@ def build(run, live: bool = False) -> Path:
     scores = (s.get("scores") or {}).get(f"{pick.get('strength', 1.0):.2f}") or \
         next(iter((s.get("scores") or {}).values()), None)
     started = datetime.fromtimestamp(s.get("started_unix", 0)) if s.get("started_unix") else None
-    hours = (datetime.now() - started).total_seconds() / 3600 if started else None
+    ended = datetime.now()
+    if not live and log:  # a finished run ends at its last logged step, even if the page is rebuilt later
+        try:
+            ended = datetime.fromisoformat(log[-1]["time"])
+        except (KeyError, ValueError):
+            pass
+    hours = (ended - started).total_seconds() / 3600 if started else None
     name = lora.get("name") or "New LoRA"
     mine = s.get("user_choices") or {}
     s_now = s if live else dict(s, steps_done=list(dict.fromkeys([*s.get("steps_done", []), "report"])))
