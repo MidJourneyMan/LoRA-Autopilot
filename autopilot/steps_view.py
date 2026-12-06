@@ -190,10 +190,13 @@ def _decide(run, s, log, group='ba'):
 
 
 def _report(run, s, log):
+    """The last tab, where a finished page opens: the result itself, then where the files are."""
     pick = s.get("pick")
     if not pick:
         return ""
-    return (f"<p>LoRA: <code>{_e(_rel(run, Path(pick['file'])))}</code><br>"
+    summary = f"<div class='card summary'>{_e(s['summary'])}</div>" if s.get("summary") else ""
+    return (summary + _decide(run, s, log, group="ba-report")
+            + f"<h3>Files</h3><p>LoRA: <code>{_e(_rel(run, Path(pick['file'])))}</code><br>"
             "Model card: <code>final/MODEL_CARD.md</code></p>")
 
 
