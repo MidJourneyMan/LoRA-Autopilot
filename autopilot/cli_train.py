@@ -148,6 +148,7 @@ def cmd_train(a):
                            "same steps up to train()." if left else
                            "Prepare the next folder: start(folder=...) and its steps up to settings. For the LAST "
                            "folder call train() without later: then every queued run trains, one after another.")})
+        queue.adopt_prepared(exclude=run.id)
         o = queue.owner(exclude=run.id)
         ahead = [r for r in queue.waiting() if r.id != run.id]
         if o or ahead:

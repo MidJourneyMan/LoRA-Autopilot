@@ -108,7 +108,8 @@ def cmd_start(a):
                 source="user")
     from autopilot import live
     live.safe_write(run)
-    opened = open_in_browser(live.page(run))
+    # the folder is renamed once the name and type are known: open the page only when its path is final
+    opened = open_in_browser(live.page(run)) if (user.get("name") and user.get("type")) else False
     run.update(page_opened=opened)  # that tab turns into the final report by itself: no second tab at the end
     _left = _q.pending()
     out({"ok": True, "run_id": run.id, **_user_part(run.state()),
@@ -378,6 +379,10 @@ def cmd_set(a):
     run.log("understand", "Set " + ", ".join(f"{k} = {v}" for k, v in changes.items()), a.why or "")
     if "name" in changes or "type" in changes:
         run = run.rename_for_lora()  # the folder carries the LoRA name and type
+    if lora.get("name") and lora.get("type") and not run.state().get("page_opened"):
+        from autopilot import live
+        live.safe_write(run)
+        run.update(page_opened=open_in_browser(live.page(run)))
     if all(lora.values()):
         run.mark_done("understand")
     out({"ok": True, "lora": lora, "run_id": run.id, "run_dir": str(run.dir), "next_step": run.next_step()})

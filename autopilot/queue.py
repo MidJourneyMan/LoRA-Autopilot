@@ -61,6 +61,22 @@ def enqueue(run, held: bool) -> int:
     return [r.id for r in waiting()].index(run.id) + 1
 
 
+def adopt_prepared(exclude: str | None = None) -> list:
+    """Runs that were prepared (settings done) but never sent to training or the queue join the
+    queue, oldest first, so a forgotten `train()` never leaves a folder out."""
+    added = []
+    for r in _runs():
+        s = r.state()
+        if r.id == exclude or finished(s) or s.get("queued") or train.latest_attempt(r.dir):
+            continue
+        if "settings" in s.get("steps_done", []) and s.get("settings"):
+            enqueue(r, held=False)
+            r.log("train", "Joined the training queue", "It was prepared but never sent to training; the queue "
+                  "picked it up so no folder of the request is left out.", source="tool")
+            added.append(r.id)
+    return added
+
+
 def release_all() -> None:
     for r in waiting():
         q = r.state()["queued"]
