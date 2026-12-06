@@ -457,14 +457,11 @@ def _drop_allowed(run, name: str) -> str | None:
     flagged = _flagged(run.state().get("scan") or {})
     if name in flagged or start >= SMALL_SET:
         return None
-    limit = max(1, start // 5)  # 10 images -> 2, 14 -> 2
-    other = [en for en in drops if en.get("image") not in flagged]
-    if len(other) >= limit:
-        return (f"Refused: this set started with only {start} images, so every image counts. You already dropped "
-                f"{len(other)} that the scan did not flag (the limit is {limit}). Drop only clear problems: "
-                "duplicates, much softer, too small, broken. A different look, a small face or a busy background "
-                "is not a reason here: variety helps the LoRA. Crop instead, or keep it.")
-    return None
+    # a small set keeps every image the scan did not prove bad: the same images always give the same set
+    return (f"Refused: this set has only {start} images, so only what the scan proves bad can go (duplicates, much "
+            "softer, too small, broken), and the scan did not flag this one. A busy background, a different look or "
+            "a small face is handled by the caption (describe it, and the LoRA does not learn it as part of the "
+            "subject). Keep it, or crop it if part of it is the problem.")
 
 
 def cmd_curate(a):
