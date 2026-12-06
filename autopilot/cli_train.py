@@ -176,7 +176,8 @@ def cmd_train(a):
         o = queue.owner(exclude=run.id)
         if o:
             _fail(f"The GPU is in use by {o.id}; this run stays in the queue.")
-        run.update(queued=None)
+    if s.get("queued"):
+        run.update(queued=None)  # it trains now: no longer waiting in line
 
     # guardrail 1: the vision model must not share the GPU with training
     stopped = None

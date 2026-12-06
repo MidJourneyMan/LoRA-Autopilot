@@ -42,10 +42,9 @@ def owner(exclude: str | None = None):
 
 
 def waiting() -> list:
-    """Queued runs, first in line first."""
-    q = [(r.state()["queued"].get("time", 0), r) for r in _runs()
-         if r.state().get("queued") and not finished(r.state())]
-    return [r for _, r in sorted(q, key=lambda x: x[0])]
+    """Queued runs, first in line first: in the order the runs were started, which is the order the user
+    gave the folders (a run the agent queued late keeps its place)."""
+    return [r for r in _runs() if r.state().get("queued") and not finished(r.state())]  # _runs() is by start time
 
 
 def released() -> list:
@@ -61,6 +60,12 @@ def enqueue(run, held: bool) -> int:
     return [r.id for r in waiting()].index(run.id) + 1
 
 
+def _captioned(r) -> bool:
+    from autopilot import images
+    imgs = images.list_images(r.dataset)
+    return bool(imgs) and all(p.with_suffix(".txt").exists() for p in imgs)
+
+
 def adopt_prepared(exclude: str | None = None) -> list:
     """Runs that were prepared (settings done) but never sent to training or the queue join the
     queue, oldest first, so a forgotten `train()` never leaves a folder out."""
@@ -69,7 +74,7 @@ def adopt_prepared(exclude: str | None = None) -> list:
         s = r.state()
         if r.id == exclude or finished(s) or s.get("queued") or train.latest_attempt(r.dir):
             continue
-        if "settings" in s.get("steps_done", []) and s.get("settings"):
+        if s.get("settings") and _captioned(r):  # prepared: settings chosen, every image captioned
             enqueue(r, held=False)
             r.log("train", "Joined the training queue", "It was prepared but never sent to training; the queue "
                   "picked it up so no folder of the request is left out.", source="tool")
