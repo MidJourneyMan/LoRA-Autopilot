@@ -106,6 +106,9 @@ When the user gives several folders, each one is its own run with its own type, 
 
 If `train()` answers `queued: true` for a single folder, another run is using the GPU: tell the user it is in line and end your turn.
 
+### When the best checkpoint is the last one
+If `score` returns `train_longer`, the LoRA was still improving when training stopped. Call `extend_training()`, then `wait`, `render`, `score`, `look`, and pick as usual. `pick` refuses until then.
+
 ### 6. Train (step: train)
 `train()`
 
@@ -129,7 +132,7 @@ Then measure and judge:
 - `judge_checkpoints()`: the vision model rates each checkpoint: `match` (0-10, how much of the look shows), `prompts` (0-10, subjects still right), `artifacts`, and `no_trigger` (should be `same`).
 
 ### 8. Decide (step: decide)
-Pick the checkpoint with the best balance: a clear likeness, prompts still followed, little leak. Use both the numbers and the vision ratings. Later is not always better: once images start looking alike or ignore the prompt, go back to an earlier checkpoint.
+Pick the checkpoint with the best balance: a clear likeness, prompts still followed, little leak. Use both the numbers and the vision ratings. Start from the top-scored checkpoint (`suggested`). Pick another only when the images show it is better, and say which images and what you see; never state a number the score table does not show ("zero leak" when leak is +0.15 is false). Later is not always better: once images start looking alike or ignore the prompt, go back to an earlier checkpoint.
 
 To test a lower strength on the best checkpoint: `render(checkpoints="step_01500", strengths="0.8")`, `wait()`, then `score(strength=0.8)` and `judge_checkpoints(strength=0.8)`.
 

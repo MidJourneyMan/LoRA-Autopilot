@@ -303,11 +303,75 @@ def cmd_score(a):
                           "leak_gain: the look shows up WITHOUT the trigger (higher = leaking). "
                           "score combines them; it is a hint, not the decision.")
     res["grids"] = [str(p) for p in sorted(evaluate.render_dir(run.dir).glob("grid_*.jpg"))]
+    plan = _extend_plan(run)
+    if plan:
+        res["train_longer"] = plan
+        res["next"] = plan["why"] + " Call extend_training now (no need to look first)."
     short = dict(res)
     short["checkpoints"] = [{k: v for k, v in c.items() if k not in ("per_prompt_likeness", "likeness_style",
                                                                       "likeness_subject", "images")}
                             for c in res["checkpoints"]]
     _out({"ok": True, **short})
+
+
+MAX_EXTENSIONS = 2
+
+
+def _extend_plan(run) -> dict | None:
+    """{'to': steps, 'why': ...} when the tests say training should continue, else None.
+    It should when the best-scoring checkpoint is the LAST one: the LoRA was still improving."""
+    s = run.state()
+    sc = (s.get("scores") or {}).get("1.00") or {}
+    rows = sc.get("checkpoints") or []
+    if not rows or sc.get("suggested") != rows[-1]["id"]:
+        return None
+    if (s.get("extensions") or 0) >= MAX_EXTENSIONS:
+        return None
+    attempt = s.get("trained_attempt") or train.latest_attempt(run.dir)
+    total = train._total_steps(train.attempt_dir(run.dir, attempt))
+    cap = recommend.MAX_STEPS.get(s["lora"]["type"], 4000)
+    to = min(cap, int(round(total * 1.5 / 50)) * 50)
+    if to <= total:
+        return None
+    return {"to": to, "from": total,
+            "why": f"The best-scoring checkpoint is the last one ({rows[-1]['id']}): the LoRA was still improving "
+                   f"when training stopped. Continue from step {total} to {to}, then test the new checkpoints."}
+
+
+def cmd_extend(a):
+    run = runs.get(a.run)
+    s = run.state()
+    _refuse_if_stopped(s)
+    if s.get("active_job"):
+        _fail("A job is still running. Use: wait")
+    plan = _extend_plan(run)
+    if not plan:
+        _fail("No reason to train longer: the best checkpoint is not the last one (or the limit is reached). "
+              "Pick from the tested checkpoints.")
+    if vision.status()["state"] != "down":
+        vision.stop()
+        time.sleep(3)
+    attempt = s.get("trained_attempt") or train.latest_attempt(run.dir)
+    d = train.attempt_dir(run.dir, attempt)
+    res = train.extend(d, plan["to"])
+    if not res["runner_started"]:
+        _fail("Training did not start again (runner did not report in).", **res)
+    # the run goes back to training; the tests run again on the new checkpoints
+    (run.dir / "render_job" / "status.json").unlink(missing_ok=True)
+    st = run.state()
+    st["steps_done"] = [x for x in st["steps_done"] if x not in ("train", "evaluate", "decide", "report")]
+    run.save_state(st)
+    run.update(active_job={"kind": "train", "dir": str(d), "attempt": attempt, "started": time.time()},
+               extensions=(s.get("extensions") or 0) + 1, pick=None)
+    rec = s.get("settings")
+    if rec and "steps" in rec["settings"]:
+        rec["settings"]["steps"] = {"value": plan["to"], "why": plan["why"]}
+        run.update(settings=rec)
+    guard.ensure(run.id)
+    run.log("train", f"Training longer: step {plan['from']} to {plan['to']}", a.why or plan["why"],
+            source="agent" if a.why else "tool")
+    _out({"ok": True, **res, "next": "Run: wait. When it finishes: render (only the new checkpoints are drawn), "
+                                     "score, look, pick."})
 
 
 def cmd_pick(a):
@@ -319,6 +383,21 @@ def cmd_pick(a):
     ck = {c["id"]: c for c in train.checkpoints(train.attempt_dir(run.dir, attempt))}
     if a.checkpoint not in ck:
         _fail(f"No checkpoint {a.checkpoint!r}. Have: {sorted(ck)}")
+    plan = _extend_plan(run)
+    if plan:
+        _fail("Not yet: " + plan["why"] + " Call extend first (extend_training).", extend_to=plan["to"])
+    sc = (s.get("scores") or {}).get(f"{a.strength:.2f}") or {}
+    rows = {c["id"]: c for c in sc.get("checkpoints", [])}
+    best = sc.get("suggested")
+    if best and a.checkpoint != best and not a.confirm:
+        def row(i):
+            c = rows.get(i, {})
+            return {"checkpoint": i, "likeness_gain": c.get("likeness_gain"), "prompt_following": c.get("adherence_change"),
+                    "leak": c.get("leak_gain"), "score": c.get("score")}
+        _fail(f"The tests rate {best} best, not {a.checkpoint}. Compare the numbers, then look at both columns "
+              "(look --grid). If you still prefer yours, call pick again with confirm=true and a why that names "
+              "what you SEE in the images (which prompts, what is better). Do not claim numbers the table "
+              "does not show.", yours=row(a.checkpoint), top=row(best))
     slug = re.sub(r"[^A-Za-z0-9]+", "_", s["lora"]["name"]).strip("_") or "lora"
     final = run.dir / "final"
     final.mkdir(exist_ok=True)
@@ -327,6 +406,8 @@ def cmd_pick(a):
     pick = {"checkpoint": a.checkpoint, "strength": a.strength, "why": a.why, "file": str(dest)}
     run.update(pick=pick)
     run.mark_done("decide")
+    if best and a.checkpoint != best:
+        run.log("decide", f"Chose {a.checkpoint} over the top-scored {best}", a.why)
     run.log("decide", f"Picked {a.checkpoint} at strength {a.strength}", a.why)
     _out({"ok": True, **pick, "next": "Run: report --summary \"<3 to 5 plain sentences for the user>\""})
 
@@ -358,6 +439,9 @@ def register(sub):
     p.add_argument("text", nargs="?"); p.add_argument("--plain"); p.add_argument("--why")
     p.set_defaults(fn=cmd_prompts)
 
+    p = sub.add_parser("extend", help="Continue training when the best checkpoint is the last one")
+    p.add_argument("--why"); p.set_defaults(fn=cmd_extend)
+
     p = sub.add_parser("train", help="Start training in the background")
     p.add_argument("--why"); p.add_argument("--force", action="store_true")
     p.add_argument("--later", action="store_true", help="queue it, but wait until the last folder is prepared")
@@ -379,7 +463,7 @@ def register(sub):
 
     p = sub.add_parser("pick", help="Choose the final checkpoint")
     p.add_argument("checkpoint"); p.add_argument("--strength", type=float, default=1.0); p.add_argument("--why")
-    p.set_defaults(fn=cmd_pick)
+    p.add_argument("--confirm", action="store_true"); p.set_defaults(fn=cmd_pick)
 
     p = sub.add_parser("report", help="Build the HTML report and model card")
     p.add_argument("--summary"); p.set_defaults(fn=cmd_report)

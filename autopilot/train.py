@@ -124,6 +124,31 @@ def start(run_dir: Path, dataset: Path, settings: dict, trigger: str, name: str 
     return {"attempt": n, "dir": str(d), "config": str(cfg_path), "runner_started": ok}
 
 
+def extend(d: Path, new_total: int) -> dict:
+    """Continue a finished attempt to `new_total` steps in the same folder. AI Toolkit resumes from the
+    newest checkpoint and its optimizer state. The final file is renamed to its step first, so the
+    longer run does not overwrite it."""
+    jn = _name_of(d)
+    folder = d / jn
+    old_total = _total_steps(d)
+    final = folder / f"{jn}.safetensors"
+    if final.exists():
+        final.rename(folder / f"{jn}_{old_total:09d}.safetensors")
+    cfg_path = d / "config.json"
+    job = json.loads(cfg_path.read_text(encoding="utf-8"))
+    job["config"]["process"][0]["train"]["steps"] = int(new_total)
+    cfg_path.write_text(json.dumps(job, indent=2), encoding="utf-8")
+    n = 1
+    while (d / f"job.{n}.log").exists():
+        n += 1
+    if (d / "job.log").exists():
+        (d / "job.log").rename(d / f"job.{n}.log")  # losses() reads the earlier parts too
+    aitk = config.load()["ai_toolkit"]
+    ok = jobs.launch(d, config.path(aitk["dir"]),
+                     [config.path(aitk["python"]), config.path(aitk["dir"]) / "run.py", cfg_path])
+    return {"from_step": old_total, "to_step": int(new_total), "dir": str(d), "runner_started": ok}
+
+
 def checkpoints(d: Path) -> list[dict]:
     """Saved checkpoints of one attempt, oldest first. The final file gets the last step."""
     jn = _name_of(d)

@@ -44,7 +44,8 @@ TYPE_DEFAULTS = {
 # train for 2000-3000 steps at batch 1 ("500 - 4000 is a good range") and use resolutions
 # [512, 768, 1024]; its app defaults to the same sizes, 3000 steps and no flipping. Its docs
 # (ui/src/docs.tsx, datasets.flip) warn that flipping faces and text is destructive.
-REFERENCE_IMAGE_STEPS = 2000  # images seen in AI Toolkit's 2000-step, batch-1 examples
+REFERENCE_IMAGE_STEPS = 2000  # steps at batch 1 in Krea 2 character guides and AI Toolkit's examples
+MAX_STEPS = {"character": 4000, "object": 4000, "style": 8000, "hybrid": 8000}  # also the limit for extending
 
 # Style and hybrid length comes from a real Krea 2 style run in AI Toolkit (60 images, rank 32,
 # LR 2e-4, EMA 0.99, 1024 px, batch 6, 4750 steps): the style appeared at 700-1050, kept
@@ -132,14 +133,17 @@ def recommend(n_images: int, lora_type: str, min_side: int, free_vram_gb: float,
                 "came at 88% of the run, and a shorter run was undertrained. The best checkpoint is picked from the "
                 "tests, not the last one.")
         else:
-            per_image = math.ceil(n_images * views / batch)
-            floor = math.ceil(REFERENCE_IMAGE_STEPS / batch)
+            # a bigger batch learns more per step, but averaging N images cuts noise by about sqrt(N),
+            # not N: steps at batch b = steps at batch 1 / sqrt(b) (a straight / b undertrained a real run)
+            per_image = math.ceil(n_images * views / math.sqrt(batch))
+            floor = math.ceil(REFERENCE_IMAGE_STEPS / math.sqrt(batch))
             raw = max(per_image, floor)
             steps = min(4000, _round(raw))
-            why = (f"AI Toolkit's own examples train {REFERENCE_IMAGE_STEPS} steps at batch 1 (its range: 500 to 4000); "
-                   f"at batch {batch} that is {floor} steps." if floor >= per_image else
-                   f"{n_images} images x about {views} views each / batch {batch} = {per_image} steps, more than AI "
-                   f"Toolkit's {REFERENCE_IMAGE_STEPS}-step examples, so every image is still seen enough.")
+            why = (f"Krea 2 character runs and AI Toolkit's own examples train about {REFERENCE_IMAGE_STEPS} steps "
+                   f"at batch 1; at batch {batch} that is {REFERENCE_IMAGE_STEPS} / sqrt({batch}) = {floor} steps "
+                   "(a bigger batch learns more per step, but not {batch} times more)." if floor >= per_image else
+                   f"{n_images} images x about {views} views each, at batch {batch}: {per_image} steps, more than the "
+                   f"{REFERENCE_IMAGE_STEPS}-step baseline, so every image is still seen enough.")
             if steps < _round(raw):
                 why += " Capped at 4000, the top of AI Toolkit's range."
             put("steps", steps, why + " The best checkpoint is picked from the tests, not the last one.")

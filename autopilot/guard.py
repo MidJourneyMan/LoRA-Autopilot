@@ -175,6 +175,11 @@ class Guardian:
             return True
 
         if "decide" not in done:
+            from autopilot import cli_train
+            plan = cli_train._extend_plan(self.run)
+            if plan:
+                self.cli("extend", "--why", "Guardian: " + plan["why"])
+                return True
             self.pick()
             return True
 

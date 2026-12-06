@@ -249,9 +249,18 @@ def judge_checkpoints(strength: float = 1.0) -> str:
 
 
 @server.tool()
-def pick(checkpoint: str, why: str, strength: float = 1.0) -> str:
-    """Choose the final checkpoint and strength. The reason is the headline of the report."""
-    return _run("pick", checkpoint, "--strength", str(strength), "--why", why)
+def pick(checkpoint: str, why: str, strength: float = 1.0, confirm: bool = False) -> str:
+    """Choose the final checkpoint and strength. The reason is the headline of the report.
+    Picking anything but the top-scored checkpoint is refused once, with both rows of numbers: look at
+    the images, then call again with confirm=true and a why that names what you see."""
+    return _run("pick", checkpoint, "--strength", str(strength), "--why", why, *_opt("--confirm", confirm))
+
+
+@server.tool()
+def extend_training(why: str = "") -> str:
+    """Continue training from where it stopped, when the tests rate the LAST checkpoint best (the LoRA
+    was still improving). `score` says when (train_longer). Then wait, render, score, look, pick."""
+    return _run("extend", *_opt("--why", why))
 
 
 @server.tool()
