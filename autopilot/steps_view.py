@@ -8,6 +8,8 @@ from autopilot import evaluate, images, inspector, runs, theme
 
 CSS = """
 .tab-view[hidden]{display:none}
+.files code.path{display:block;user-select:all;cursor:text;padding:6px 8px;word-break:break-all}
+.files a{color:inherit;text-decoration:underline}
 table.trig td.strip img{height:96px;width:96px;object-fit:cover;margin-right:4px;cursor:zoom-in}
 .tab-view>h2:first-child{margin-top:1.4rem}
 .tab-view .state{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mid)}
@@ -218,9 +220,25 @@ def _report(run, s, log):
     if not pick:
         return ""
     summary = f"<div class='card summary'>{_e(s['summary'])}</div>" if s.get("summary") else ""
-    return (summary + _decide(run, s, log, group="ba-report")
-            + f"<h3>Files</h3><p>LoRA: <code>{_e(_rel(run, Path(pick['file'])))}</code><br>"
-            "Model card: <code>final/MODEL_CARD.md</code></p>")
+    return summary + _files(run, s, pick) + _decide(run, s, log, group="ba-report")
+
+
+def _files(run, s, pick) -> str:
+    """Where the LoRA is: links that work from the page (it sits in the run folder) and the full path."""
+    f = Path(pick["file"])
+    if not f.exists():
+        return ""
+    rel, folder = _rel(run, f), _rel(run, f.parent) + "/"
+    card = f.parent / "MODEL_CARD.md"
+    mb = f.stat().st_size / 1e6
+    trig, strength = s["lora"].get("trigger", ""), pick.get("strength", 1.0)
+    return (f"<div class='card files'><h3>Your LoRA</h3>"
+            f"<p><a href='{_e(rel)}' download><b>{_e(f.name)}</b></a> <span class='sub'>({mb:.0f} MB, "
+            f"{_e(pick['checkpoint'])})</span> · <a href='{_e(folder)}'>open the folder</a>"
+            + (f" · <a href='{_e(_rel(run, card))}'>model card</a>" if card.exists() else "") + "</p>"
+            f"<p class='sub'>Full path (click to select):</p><code class='path'>{_e(str(f))}</code>"
+            f"<p>Use it on <b>Krea 2 Turbo</b> at strength <b>{strength:g}</b> and start the prompt with "
+            f"<code>{_e(trig)}</code>.</p></div>")
 
 
 EVIDENCE = {"understand": (_understand, ("start", "understand")), "curate": (_curate, ("curate",)),
