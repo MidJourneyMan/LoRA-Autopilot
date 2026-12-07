@@ -373,6 +373,7 @@ def cmd_trigger_test(a):
     if not r or not r.get("ok"):
         tail = jobs.read_log(trigger.test_dir(run.dir))[-800:]
         (trigger.test_dir(run.dir) / "status.json").unlink(missing_ok=True)
+        (trigger.test_dir(run.dir) / "result.json").unlink(missing_ok=True)  # so the next call really tries again
         fail("The trigger test failed. Call test_trigger again; if it fails twice, set a no-vowel trigger with "
              "set_lora yourself.", log_tail=tail)
     best = r["scores"][0]

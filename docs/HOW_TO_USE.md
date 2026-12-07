@@ -49,7 +49,7 @@ If you start a new folder while another one is training, it waits in line and st
 ## Speed
 
 - **Full** (default): the best result, takes a few hours.
-- **Quick**: a short test run (300 steps, about 30 minutes of training) that shows the whole loop. It never trains longer, so the LoRA is usually not learned yet. Say "use the quick preset".
+- **Quick**: a test mode that checks every part works (60 steps, about 15 minutes in all). It never trains longer and does not make a usable LoRA. Say "use the quick preset".
 
 ## If the images are not good enough
 

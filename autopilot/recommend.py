@@ -122,8 +122,9 @@ def recommend(n_images: int, lora_type: str, min_side: int, free_vram_gb: float,
 
     # steps from "how many times the model sees each image"
     if preset == "quick":
-        steps, save_every = 300, 100
-        put("steps", steps, "Quick demo preset: a short run that shows the whole loop, not a finished LoRA.")
+        steps, save_every = 60, 20
+        put("steps", steps, "Quick (test) preset: checks that every part works (training, tests, pick, report) in a few "
+            "minutes. 3 checkpoints, so the tests have something to compare. It does not make a usable LoRA.")
     else:
         if lora_type in LOOK_TYPES:
             steps = look_steps(n_images, batch)

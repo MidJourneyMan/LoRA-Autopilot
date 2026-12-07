@@ -75,9 +75,12 @@ stopped before training starts.
 ## Install
 
 Everything installs inside the project folder: models, tools and runs. Nothing goes elsewhere.
+Run these lines in a **Command Prompt** (cmd). If `py` is not found, Python 3.12 was installed
+without its launcher: use its full path instead of `py -3.12`, for example
+`"C:\Program Files\Python312\python.exe"`.
 
-```bash
-git clone <this repo> "LoRA Autopilot"
+```bat
+git clone https://github.com/MidJourneyMan/LoRA-Autopilot "LoRA Autopilot"
 cd "LoRA Autopilot"
 
 # 1. LoRA Autopilot itself
@@ -88,7 +91,7 @@ py -3.12 -m venv .venv
 git clone https://github.com/ostris/ai-toolkit vendor/ai-toolkit
 git -C vendor/ai-toolkit checkout 126ac4d
 py -3.12 -m venv vendor/ai-toolkit/venv
-vendor\ai-toolkit\venv\Scripts\pip install torch==2.13.0 torchvision==0.28.0 --index-url https://download.pytorch.org/whl/cu130
+vendor\ai-toolkit\venv\Scripts\pip install torch==2.13.0 torchvision==0.28.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu130
 vendor\ai-toolkit\venv\Scripts\pip install -r vendor/ai-toolkit/requirements.txt -c install/aitk-constraints.txt
 vendor\ai-toolkit\venv\Scripts\pip install "git+https://github.com/huggingface/diffusers.git@c943837899b16cbae2f619b8dd4f7bb6f07dd81a"
 

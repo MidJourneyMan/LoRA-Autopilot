@@ -329,7 +329,7 @@ MAX_EXTENSIONS = 2
 def _extend_plan(run) -> dict | None:
     """{'to': steps, 'why': ...} when the tests say training should continue, else None.
     It should when the best-scoring checkpoint is the LAST one: the LoRA was still improving.
-    Never in the quick preset: it is a test of the loop, kept short on purpose."""
+    Never in the quick preset: it only checks that every part works, so it stays short."""
     s = run.state()
     if (s.get("settings") or {}).get("preset") == "quick":
         return None

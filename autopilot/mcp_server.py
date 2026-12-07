@@ -197,7 +197,7 @@ def done(step: str, why: str = "") -> str:
 @server.tool()
 def recommend(preset: str = "full") -> str:
     """Training settings for Krea 2 Raw with a reason for each. preset = 'full' (overnight) or
-    'quick' (about 30 minutes, for demos and tests)."""
+    'quick' (a check that every part works, about 15 minutes; it does not make a usable LoRA)."""
     return _run("recommend", "--preset", preset)
 
 
