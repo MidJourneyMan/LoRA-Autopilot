@@ -29,3 +29,6 @@ config.local.toml
 *.egg-info/
 dist/
 
+
+# Private notes (contest checklist, decisions): stay on this PC
+TODO.md
