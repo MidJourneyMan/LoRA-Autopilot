@@ -7,7 +7,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; font: 8.6pt/1.36 "Segoe UI", system-ui, sans-serif; color: #1b1b1f; }
 header { display: flex; align-items: baseline; gap: 12px; border-bottom: 2px solid #c026d3; padding-bottom: 5px; margin-bottom: 8px; }
-header h1 { font-size: 20pt; margin: 0; letter-spacing: -0.3px; }
+header h1 { font-size: 20pt; margin: 0; white-space: nowrap; letter-spacing: -0.3px; }
 header .tag { font-size: 10pt; font-weight: 600; color: #444; }
 .meta { font-size: 7.8pt; color: #555; margin: -4px 0 8px; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) 2.75in; gap: 16px; }
@@ -28,7 +28,7 @@ figcaption { font-size: 7.4pt; color: #444; margin-top: 2px; }
 
 <header>
   <h1>LoRA Autopilot</h1>
-  <span class="tag">Drop in a folder of images. Go to bed. Wake up to a trained, tested Krea 2 LoRA.</span>
+  <span class="tag">Drop in one folder of images, or several. Go to bed. Wake up to trained, tested Krea 2 LoRAs.</span>
 </header>
 <p class="meta">Build with Perplexity · runs on a Dell Pro Max T2 · github.com/MidJourneyMan/LoRA-Autopilot · Apache 2.0</p>
 
@@ -36,9 +36,10 @@ figcaption { font-size: 7.4pt; color: #444; margin-top: 2px; }
 <div>
   <h2>What it is</h2>
   <p>A skill and a local MCP server that let the <b>Perplexity Portable Computer</b> agent, running on the local
-  model <b>PPLX 27B</b>, train a LoRA (a small add-on that teaches an image model one character or style)
-  from start to finish. The agent makes every decision a person normally makes, and writes each one down
-  with its reason. Everything runs on the PC.</p>
+  model <b>PPLX 27B</b>, train LoRAs (small add-ons that teach an image model a <b>style, a character, a character in a style
+  (hybrid), or an object</b>) from start to finish: one folder, or a <b>whole batch overnight</b>. The agent runs the job and makes the calls a
+  person normally makes, with a written reason for each; a local vision model does the looking. Everything
+  runs on the PC.</p>
 
   <h2>The problem, and who it's for</h2>
   <p>Training a good LoRA is a night of small judgment calls: which images to drop, how to caption them, which
@@ -51,9 +52,12 @@ figcaption { font-size: 7.4pt; color: #444; margin-top: 2px; }
   <h2>How it works</h2>
   <p class="steps">Understand → Curate → Caption → Settings → Train → Test → Decide → Report</p>
   <ul>
-    <li><b>The agent decides, the tools measure.</b> Perplexity picks the type, trigger word, images to drop,
-      caption fixes, settings, retries and the final checkpoint. The tools give it facts: duplicates,
-      sharpness, free GPU memory, loss, and scores against the base model.</li>
+    <li><b>Batch: several folders, one night.</b> Give it several folders in one request, of any type. Each gets
+      its own type, settings, LoRA and report. They train one after another, and the next starts on its own.</li>
+    <li><b>The agent decides, the tools look and measure.</b> Perplexity calls every tool and makes the calls: the
+      type, which images to drop, caption fixes, retries, when to train longer and the final checkpoint. A local
+      vision model (Qwen 4) writes the captions and rates the test images; the tools measure duplicates,
+      sharpness, free GPU memory, loss and scores, and suggest settings the agent can change.</li>
     <li><b>It tests like a person would.</b> Every checkpoint is drawn on Krea 2 Turbo next to the base model
       (same prompts, same seeds), scored for likeness, prompt-following and leak, and rated by a vision model.
       If the best checkpoint is the last one, the LoRA was still learning, so it <b>trains longer</b> and tests again.</li>
@@ -63,8 +67,6 @@ figcaption { font-size: 7.4pt; color: #444; margin-top: 2px; }
       background. If the agent goes quiet, a guardian finishes the run with the same rules and says so.</li>
     <li><b>You can check its work.</b> One HTML report: every decision and reason, the loss curve, the scores,
       and every test image with zoom, wipe and flicker tools.</li>
-    <li><b>Batch: several folders, one night.</b> Give it several folders in one request. Each gets its own
-      type, settings, LoRA and report. They train one after another, and the next starts on its own.</li>
   </ul>
 
   <h2>Results</h2>

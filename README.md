@@ -2,11 +2,13 @@
 
 # LoRA Autopilot
 
-**Drop in a folder of images. Go to bed. Wake up to a trained, tested Krea 2 LoRA.**
+**Drop in one folder of images, or several. Go to bed. Wake up to trained, tested Krea 2 LoRAs.**
 
-LoRA Autopilot lets the **Perplexity Portable Computer** agent (PPLX 27B, running locally) make
-every decision a person normally makes when training a LoRA, and write each one down with its
-reason. Everything runs on your own PC. No cloud, no uploads.
+LoRA Autopilot lets the **Perplexity Portable Computer** agent (PPLX 27B, running locally) run a
+LoRA training from start to finish (style, character, character + style, or object), or a whole
+batch of them overnight. The agent makes the calls a
+person normally makes and writes each one down with its reason; a local vision model does the
+looking (captions, judging test images). Everything runs on your own PC. No cloud, no uploads.
 
 | Step | What the agent decides |
 |---|---|
