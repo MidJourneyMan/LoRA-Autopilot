@@ -74,9 +74,9 @@ figcaption { font-size: 7.4pt; color: #444; margin-top: 2px; }
     <tr><th>Run</th><th>Images</th><th>Tested</th><th>Picked</th><th>Likeness*</th><th>Prompts*</th><th>Time</th></tr>
     <tr><td>Akane (character)</td><td>10</td><td>22 ckpt</td><td>step 2100</td><td>+0.29</td><td>−0.05</td><td>4.2 h</td></tr>
     <tr><td>Style set</td><td>31</td><td>15 ckpt</td><td>step 7000</td><td>+0.14</td><td>−0.02</td><td>12.1 h</td></tr>
-    <tr><td>Quick test</td><td>10</td><td>5 ckpt</td><td>step 400</td><td>−0.01</td><td>−0.01</td><td>43 min</td></tr>
+    <tr><td>Quick test</td><td>10</td><td>3 ckpt</td><td>step 20</td><td>n/a</td><td>n/a</td><td>14 min</td></tr>
   </table>
-  <p class="small">* compared with the base model, same prompts and seeds. The quick test is a test mode: it only checks that every part works, and does not make a usable LoRA.</p>
+  <p class="small">* compared with the base model, same prompts and seeds. The quick test is a test mode (60 steps): it only checks that every part works, and does not make a usable LoRA. Timed with Perplexity on a fresh install from the README.</p>
   <p>Both overnight LoRAs were given in one request. Perplexity prepared both; its turn ended during training,
   and the guardian took over: it saw Akane still improving, trained longer twice, picked step 2100, then
   started the style run on its own. Both were done by morning with no one at the PC.</p>
