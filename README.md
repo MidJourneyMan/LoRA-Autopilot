@@ -165,6 +165,13 @@ settings in each folder's `settings.txt`):
 
 More in [`examples/gallery/`](examples/gallery/).
 
+Perplexity running it, on the local model (screenshots from a short test run on Dec 6; since then
+test-mode runs no longer train longer, full runs still do):
+
+| One sentence starts it | 29 minutes later it reads its test results and trains longer |
+|---|---|
+| <img src="docs/brief/start.png" width="420" alt="Perplexity Portable Computer, local agent on PPLX 27B, running the lora-autopilot test trigger tool after the request to make a character LoRA named Akane"> | <img src="docs/brief/train_longer.png" width="420" alt="Perplexity says the judge confirms the LoRA barely applied and the last checkpoint is still improving, so it extends training from step 300 to 450"> |
+
 ## What you get
 
 Each run gets one folder: `workspace/runs/<date>_<name>_<type>/`
