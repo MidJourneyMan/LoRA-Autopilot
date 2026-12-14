@@ -36,7 +36,8 @@ def path(value: str) -> Path:
 
 def workspace() -> Path:
     """The only folder the agent writes to. The code next to it stays read-only."""
-    d = path(load().get("workspace", "workspace"))
+    import os
+    d = path(os.environ.get("AUTOPILOT_WORKSPACE") or load().get("workspace", "workspace"))  # override: self-test
     d.mkdir(parents=True, exist_ok=True)
     return d
 

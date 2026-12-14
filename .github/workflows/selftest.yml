@@ -1,0 +1,21 @@
+name: Install and self-test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  selftest:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install (README step 1)
+        run: |
+          python -m venv .venv
+          .venv\Scripts\pip install -e .
+      - name: Self-test (no GPU, no models)
+        run: .venv\Scripts\python tests\selftest.py
