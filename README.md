@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/MidJourneyMan/LoRA-Autopilot/actions/workflows/selftest.yml"><img alt="Install and self-test" src="https://github.com/MidJourneyMan/LoRA-Autopilot/actions/workflows/selftest.yml/badge.svg"></a>
+  <a href="https://github.com/MidJourneyMan/LoRA-Autopilot/actions/workflows/selftest.yml"><img alt="Self-test: 17 checks on every push" src="https://github.com/MidJourneyMan/LoRA-Autopilot/actions/workflows/selftest.yml/badge.svg"></a>
 </p>
 
 LoRA Autopilot lets the **Perplexity Portable Computer** agent (PPLX 27B, running locally) run a

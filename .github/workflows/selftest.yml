@@ -1,4 +1,4 @@
-name: Install and self-test
+name: Self-test
 
 on:
   push:
