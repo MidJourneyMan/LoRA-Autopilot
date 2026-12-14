@@ -1,14 +1,24 @@
-<p align="center"><img src="assets/logo.svg" width="72" alt=""></p>
+<p align="center">
+  <img src="docs/img/banner.png" width="100%" alt="LoRA Autopilot: drop in one folder of images, or several. Go to bed. Wake up to trained, tested Krea 2 LoRAs. Left: 1 of the 10 training images of the character Akane. Right: two new pictures made with the finished LoRA, a portrait and Akane on a cliff. From the real example run: 22 checkpoints tested, step 2100 picked, likeness +0.29 vs. the base model, nobody at the PC.">
+</p>
 
-# LoRA Autopilot
-
-**Drop in one folder of images, or several. Go to bed. Wake up to trained, tested Krea 2 LoRAs.**
+<p align="center">
+  <a href="docs/LoRA_Autopilot_brief.pdf"><b>One-page brief (PDF)</b></a> ·
+  <a href="#install"><b>Install</b></a> ·
+  <a href="#how-it-fits-together"><b>How it works</b></a> ·
+  <a href="#example-one-real-run"><b>Results</b></a>
+</p>
 
 LoRA Autopilot lets the **Perplexity Portable Computer** agent (PPLX 27B, running locally) run a
 LoRA training from start to finish (style, character, character + style, or object), or a whole
 batch of them overnight. The agent makes the calls a
 person normally makes and writes each one down with its reason; a local vision model does the
 looking (captions, judging test images). Everything runs on your own PC. No cloud, no uploads.
+
+<p align="center">
+  <img src="docs/img/report.png" width="90%" alt="What you get: the top of the real report for the example run Akane. A row of tabs for the eight steps, then cards: trigger word pzqxsz, type character, picked step 2100, 10 training images, 4.2 hours start to finish, all on this PC. Below: why step 2100 was picked (likeness +0.292, prompt-following -0.045) and before-and-after test images, Krea 2 Turbo without and with the LoRA, same prompt and seed.">
+  <br><sub>What you get: one report per run (the real one for the example below). All pictures in this README are the author's own: the training images and the LoRA results.</sub>
+</p>
 
 | Step | What the agent decides |
 |---|---|
