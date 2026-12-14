@@ -63,6 +63,25 @@ time (understand, curate, caption, settings), then they train one after another,
 gave them. When one finishes, the next starts on its own. Every folder gets its own LoRA and
 report.
 
+## Local inference, measured
+
+From the example run's own files ([`examples/akane/run_stats.json`](examples/akane/run_stats.json),
+made by `scripts/run_stats.py`):
+
+| | Example run (Akane, 10 images) |
+|---|---|
+| Start to finish | 251 min (4 h 11 min), nobody at the PC |
+| Training, on the GPU (AI Toolkit, Krea 2 Raw) | 3,150 steps in 3 rounds, 22 checkpoints |
+| Test images drawn, on the GPU (Krea 2 Turbo) | 414 for the checkpoints, 14 for the trigger word |
+| Vision model, on the GPU (Qwen 4, llama.cpp) | 10 captions written, 22 checkpoints rated |
+| Agent (Perplexity Portable Computer, PPLX 27B) | local model, on the same GPU |
+| GPU memory free when the run started, with Perplexity's model loaded | 53 GB of 96 GB |
+| Decisions written down with a reason | 24 (5 by the agent, 18 by the tools and the guardian, 1 from the request) |
+
+What leaves the PC, by design (in the code, not measured): the model processes run with
+`HF_HUB_OFFLINE=1`, and the only network calls in the code go to the local vision server at
+`127.0.0.1`.
+
 ## How it fits together
 
 ```

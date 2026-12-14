@@ -1,0 +1,18 @@
+{
+ "run": "20261205-184738_Akane_Character",
+ "start_to_finish_minutes": 251,
+ "training_steps": 3150,
+ "training_rounds": 3,
+ "checkpoints_saved": 22,
+ "test_images_drawn": 414,
+ "trigger_test_images_drawn": 14,
+ "captions_written_by_vision_model": 10,
+ "checkpoints_rated_by_vision_model": 22,
+ "free_gpu_memory_gb_with_perplexity_model_loaded": 53,
+ "decisions_logged": 24,
+ "decided_by": {
+  "agent": 5,
+  "tool": 18,
+  "user": 1
+ }
+}
