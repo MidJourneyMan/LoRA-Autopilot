@@ -9,6 +9,10 @@
   <a href="#example-one-real-run"><b>Results</b></a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/MidJourneyMan/LoRA-Autopilot/actions/workflows/selftest.yml"><img alt="Install and self-test" src="https://github.com/MidJourneyMan/LoRA-Autopilot/actions/workflows/selftest.yml/badge.svg"></a>
+</p>
+
 LoRA Autopilot lets the **Perplexity Portable Computer** agent (PPLX 27B, running locally) run a
 LoRA training from start to finish (style, character, character + style, or object), or a whole
 batch of them overnight. The agent makes the calls a
@@ -125,6 +129,18 @@ set HF_HOME=models\hf
 
 After that the tools run fully offline. Paths are in [config.toml](config.toml); put
 machine-specific changes in `config.local.toml`.
+
+### Check it in a minute
+
+No GPU or models needed:
+
+```bat
+.venv\Scripts\python tests\selftest.py
+```
+
+17 checks: a run starts and scans its images, the settings for every type, the quick preset,
+trigger words, the 33 MCP tools, the Perplexity skill, and the example report. GitHub runs the
+same test on every push (the badge at the top).
 
 ## Connect it to Perplexity
 
