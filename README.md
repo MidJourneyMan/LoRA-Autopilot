@@ -24,6 +24,16 @@ looking (captions, judging test images). Everything runs on your own PC. No clou
   <br><sub>What you get: one report per run (the real one for the example below). All pictures in this README are the author's own: the training images and the LoRA results.</sub>
 </p>
 
+## Who it's for
+
+Artists, studios and creators who want a model of their own character or style, made from their
+own images, without learning to train one and without uploading their work anywhere.
+
+The problem: training a good LoRA is a night of small judgment calls (which images to drop, how to
+caption them, which settings fit, what to do when training fails, which of twenty checkpoints is
+really best). Most people skip them: they keep every image, use default settings and ship the last
+checkpoint. LoRA Autopilot makes those calls, and shows why.
+
 | Step | What the agent decides |
 |---|---|
 | 1 · Understand | Looks at the whole set: style, character, character + style, or object? Picks a name. **Tests the trigger word**: draws 6 made-up words with the base model and keeps the one that means the least to it. |
@@ -228,6 +238,18 @@ Every tool is also a command: `.venv\Scripts\autopilot --help`.
 To share a finished run, `autopilot --run <run id> export <folder>` makes a light copy of its
 report (images as WebP, no LoRA file, no local paths).
 
+## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| `py` is not recognized | Python 3.12 was installed without its launcher: use its full path instead of `py -3.12` (see Install). |
+| `No module named 'torchaudio'` | Run the torch line of Install step 2 again: it installs torch, torchvision and torchaudio together. |
+| "A server answers on the vision port but we have no record of starting it" | Another program uses port 8291. Close it, or set another `port` under `[vision]` in `config.local.toml`. |
+| The trigger test failed | Ask again: it starts over. If it fails twice, the agent picks a made-up trigger word itself. |
+| Training runs out of GPU memory | Nothing to do: the run retries with a smaller batch on its own. Closing other GPU programs helps. |
+| `report.html` shows as code on GitHub | Download the repository and open the file from disk in a browser. |
+| Is it done? | Ask Perplexity "is it done?", or open the run's `report.html` (it refreshes while the run goes). |
+
 ## License
 
 The code in this repository is under the [Apache License 2.0](LICENSE).
@@ -239,3 +261,7 @@ Read and accept it on the model pages before downloading:
 under its terms too.
 
 AI Toolkit, llama.cpp, Qwen, SigLIP 2 and DINOv2 are separate projects under their own licenses.
+
+LoRA Autopilot is a community project made for the Dell Pro Precision Ambassador Hackathon "Build
+with Perplexity". It is not an official Dell, NVIDIA or Perplexity product, and it is not endorsed
+by them.
